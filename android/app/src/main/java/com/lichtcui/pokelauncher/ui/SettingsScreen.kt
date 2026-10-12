@@ -15,7 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -121,7 +121,7 @@ fun SettingsScreen(
             NavRow(
                 label = "参数调整",
                 value = if (cheatMaster) "已开启" else "已关闭",
-                valueColor = if (cheatMaster) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                valueColor = if (cheatMaster) THEME.brand else THEME.textTertiary,
                 showArrow = true,
                 onClick = onOpenCheats
             )
@@ -134,9 +134,9 @@ fun SettingsScreen(
                 label = "应用更新",
                 status = appStatus,
                 statusColor = if (appResult?.hasUpdate == true) {
-                    MaterialTheme.colorScheme.primary
+                    THEME.brand
                 } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                    THEME.textTertiary
                 },
                 enabled = !appChecking,
                 onClick = { checkAppUpdate(true) }
@@ -153,8 +153,8 @@ fun SettingsScreen(
                     value = apkRowValue(apk, result.forceUpdate),
                     showArrow = true,
                     valueColor = when (apk.phase) {
-                        ApkUpdatePhase.FAILED -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.primary
+                        ApkUpdatePhase.FAILED -> THEME.brand
+                        else -> THEME.brand
                     },
                     onClick = { runApkUpdateAction(spike, context, result, action) }
                 )
@@ -167,9 +167,9 @@ fun SettingsScreen(
                         apkDetail,
                         fontSize = 12.sp,
                         color = if (apk.phase == ApkUpdatePhase.FAILED) {
-                            MaterialTheme.colorScheme.error
+                            THEME.brand
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            THEME.textTertiary
                         },
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
                     )
@@ -179,7 +179,7 @@ fun SettingsScreen(
                     Text(
                         changelog,
                         fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = THEME.textSecondary,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
                     )
                 }
@@ -202,9 +202,9 @@ fun SettingsScreen(
                 label = "离线资源更新",
                 status = gameStatus,
                 statusColor = if (gameUpdateAvailable) {
-                    MaterialTheme.colorScheme.primary
+                    THEME.brand
                 } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                    THEME.textTertiary
                 },
                 enabled = !spike.checkingRelease,
                 onClick = { spike.checkRelease(true) }
@@ -221,7 +221,7 @@ fun SettingsScreen(
                 Text(
                     "还没有离线资源：回首页点「开始下载」拉取资源包（约 500MB），或在打靶页导入本地 game.zip。",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = THEME.textSecondary,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
                 )
             }
@@ -266,7 +266,7 @@ fun SettingsScreen(
             Text(
                 "PokeRogue 离线版 · 仅供学习交流",
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.outline,
+                color = THEME.textFaint,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 32.dp, bottom = 40.dp),
@@ -292,10 +292,13 @@ fun SettingsScreen(
                             onBack()
                         }
                     }
-                ) { Text("删除", color = MaterialTheme.colorScheme.error) }
+                ) { Text("删除", color = THEME.brand) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("取消") }
+                TextButton(
+                    onClick = { confirmDelete = false },
+                    colors = ButtonDefaults.textButtonColors(contentColor = THEME.textMuted)
+                ) { Text("取消") }
             }
         )
     }
@@ -309,7 +312,7 @@ private fun OrientationRow(value: String, onSelect: (String) -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Text("屏幕方向", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+        Text("屏幕方向", fontSize = 16.sp, color = THEME.textPrimary)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -323,7 +326,7 @@ private fun OrientationRow(value: String, onSelect: (String) -> Unit) {
                         .weight(1f)
                         .height(36.dp)
                         .background(
-                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            if (selected) THEME.brand else THEME.surfaceVariant,
                             RoundedCornerShape(18.dp)
                         )
                         .clickable { onSelect(segmentValue) },
@@ -333,7 +336,7 @@ private fun OrientationRow(value: String, onSelect: (String) -> Unit) {
                         label,
                         fontSize = 14.sp,
                         fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                        color = if (selected) THEME.onBrand else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (selected) THEME.onBrand else THEME.textMuted,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -342,7 +345,7 @@ private fun OrientationRow(value: String, onSelect: (String) -> Unit) {
         Text(
             "只影响游戏页：启动器自己的页面在手机上恒竖屏，平板上跟随系统。",
             fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = THEME.textSecondary,
             modifier = Modifier.padding(top = 8.dp)
         )
     }

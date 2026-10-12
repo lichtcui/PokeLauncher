@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -234,7 +233,7 @@ private fun ErrorOverlay(detail: String, onRetry: () -> Unit) {
                 Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("游戏加载失败", fontSize = 15.sp, color = MaterialTheme.colorScheme.error)
+                Text("游戏加载失败", fontSize = 15.sp, color = THEME.brand)
                 Text(
                     loadErrorText(detail),
                     fontSize = 12.sp,
@@ -243,7 +242,7 @@ private fun ErrorOverlay(detail: String, onRetry: () -> Unit) {
                 Text(
                     "本地资源服务可能没起来，或资源包不完整。可以重试，或返回首页重新安装资源。",
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.outline
+                    color = THEME.textFaint
                 )
                 TextButton(onClick = onRetry) { Text("重试", fontSize = 12.sp) }
             }
@@ -264,7 +263,7 @@ private fun DevPanel(controller: SpikeController, modifier: Modifier = Modifier)
             Text(
                 "canvas 补丁: ${if (controller.patchCanvas) "开" else "关"}",
                 fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.secondary
+                color = THEME.warning
             )
             Text("DOM 载入: ${formatMs(controller.lastPageLoadMs)}", fontSize = 11.sp, color = THEME.onScrim)
             for (mark in controller.timings) {
@@ -273,7 +272,7 @@ private fun DevPanel(controller: SpikeController, modifier: Modifier = Modifier)
             Text("gid: ${controller.getImageDataCount}", fontSize = 11.sp, color = THEME.onScrim)
             if (controller.fatalPageError.isNotEmpty()) {
                 // 只留一行短提示：完整错误在居中浮层里，别把面板撑爆
-                Text("页面有报错", fontSize = 10.sp, color = MaterialTheme.colorScheme.error)
+                Text("页面有报错", fontSize = 10.sp, color = THEME.brand)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(

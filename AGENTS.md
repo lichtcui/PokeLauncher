@@ -54,8 +54,10 @@
 - **ArkUI 坑**：`@Builder` 的**值参数**不会触发重渲染，动态文案要直接在 `build()` 里读 `@State`（见 `Settings.ets` 的「检查更新」「删除本地数据」行）；需要随状态刷新时用 `@Component` + `@Prop`。
 - **release 已开混淆**（`entry/build-profile.json5` + `entry/obfuscation-rules.txt`）。新增 JSON 解析字段或 `javaScriptProxy` 的 `methodList` 方法名时，必须把对应属性名加进 `-keep-property-name`，否则 release 包会静默读不到值。未开 `-enable-filename-obfuscation`（会破坏 `main_pages.json` 静态路由）。
 - 新增静态资源放 `entry/src/main/resources/base/media/`，引用 `$r('app.media.xxx')`。
-- **颜色只写一份（视觉令牌）**：任何 UI 颜色改 [`shared/theme.json`](./shared/theme.json)（语义名 → hex，外加 Material3 亮色角色映射）→ 生成鸿蒙 `common/Theme.ets` 与安卓 `ui/Theme.kt`（安卓那份**同时**是 Material3 主题，`PokeTheme` 已接线，未指定的角色必须显式补上，否则会默默变紫）。业务代码里**不许再出现 `'#RRGGBB'` / `Color(0x…)` / `Color.White` 字面量**：`checkThemeUsage` 会扫两个 UI 源码目录（新增页面自动纳入，不用维护清单），并要求每个令牌都被真的引用过（僵尸令牌也报错）。写新色值前先确认它不是已有语义的别名——`background` / `surface` / `onBrand` / `onScrim` 都是同一个白，**刻意不合并**。两端首页主题已统一到鸿蒙现状的**亮色**（安卓原来是一套自成一派的 `0xFF101014` 暗色）。
-- **鸿蒙 `Text` 必须显式写 `.fontColor(...)`**：不写就用**框架默认色**（真机实测渲染 `#313131`）——那个值不在 `theme.json`、也不在源码里，令牌层看不见，系统深色模式或框架升级一动就静默换色（安卓同位置的默认值是 Material3 `onSurface` `#333333`，本来就不是同一个）。`checkHarmonyTextColor` 扫全目录的 `Text(` 链（扫前抹掉注释与字符串，`// Text('…')` 不会误报）。大标题与返回箭头统一 pin 到 `textPrimary`：首页三个大标题、设置 / 参数调整 / 法律三个二级页大标题，以及安卓 `LauncherTopBar` 的 `navigationIconContentColor`（不写会落到 `onSurfaceVariant` `#999999`，跟鸿蒙的 `#333333` 对不上）。
+- **颜色只写一份（视觉令牌）**：任何 UI 颜色改 [`shared/theme.json`](./shared/theme.json)（语义名 → hex，外加 Material3 亮色角色映射）→ 生成鸿蒙 `common/Theme.ets` 与安卓 `ui/Theme.kt`（安卓那份**同时**是 Material3 主题，`PokeTheme` 已接线，未指定的角色必须显式补上，否则会默默变紫）。业务代码里**不许再出现 `'#RRGGBB'` / `Color(0x…)` / `Color.White` 字面量**：`checkThemeUsage` 会扫两个 UI 源码目录（新增页面自动纳入，不用维护清单），并要求每个令牌都被真的引用过（僵尸令牌也报错）。写新色值前先确认它不是已有语义的别名——`background` / `surface` / `onBrand` / `onScrim` 都是同一个白，**刻意不合并**。两端首页主题已统一到鸿蒙现状的**亮色**（安卓原来是一套自成一派的 `0xFF101014` 暗色）。**选令牌要按语义**：次级文字 `textSecondary` `#888888` / 弱提示 `textMuted` `#666666` / 正文 `textBody` `#555555` / 分组小标题 `textTertiary` `#999999` 各不相同——安卓那边曾一律写 `onSurfaceVariant`（`#999999`）一把梭，一屏下来与鸿蒙差好几档。
+- **鸿蒙 `Text` 必须显式写 `.fontColor(...)`**：不写就用**框架默认色**（真机实测渲染 `#313131`）——那个值不在 `theme.json`、也不在源码里，令牌层看不见，系统深色模式或框架升级一动就静默换色。`checkHarmonyTextColor` 扫全目录的 `Text(` 链（扫前抹掉注释与字符串，`// Text('…')` 不会误报）。大标题与返回箭头统一 pin 到 `textPrimary`：首页三个大标题、设置 / 参数调整 / 法律三个二级页大标题，以及安卓 `LauncherTopBar` 的 `navigationIconContentColor`（不写会落到 `onSurfaceVariant` `#999999`，跟鸿蒙的 `#333333` 对不上）。
+- **安卓侧四条对应护栏（`checkAndroidColorRoles`）**：① UI 源码里**不许出现 `MaterialTheme.colorScheme.*`**（直接用 Material3 角色名 = 第二套语义，与 `THEME.*` 静默分叉），显式传色一律走 `THEME.*`；② 根组件必须 `Surface(color = THEME.…)` 钉住内容色 —— Compose 里 `Text` 不写 `color` 取 `LocalContentColor`，**没有外层容器时它是纯黑 `#000000`**（不是 Material3 的 `onSurface`！真机实测首页标题就是这么黑的），套上 Surface 后 = `onBackground` = `textPrimary`；③ **`AlertDialog` 的 `confirmButton` / `dismissButton` 槽位必须钉色**（不钉时 `TextButton` 取 `colorScheme.primary` = 品牌红 `#DA3838`，于是「继续下载」「稍后」这种次要按钮也变成红的；按鸿蒙 `promptAction.showDialog` 的口径：取消/稍后 = `textMuted`，主操作 = `brand`）；④ 根组件必须调 `ApplyPageStatusBar(gamePageActive = …)` —— 游戏页的状态栏留白也要是游戏底色（见下一条）。
+- **窗口级颜色（状态栏/安全区留白）也算视觉令牌**：鸿蒙 `GamePage.onPageShow()` 会 `setWindowBackground(GAME_BG_COLOR)`（`WindowHolder` 注释：会显示在安全区/系统栏留白处），安卓那边原来只有页面 `Box` 的背景 → 真机像素对账一眼看出「顶带 `#ffffff`、底带 `#484050`」的白带。安卓对应实现是 `ui/PageWindow.kt` 的 `ApplyPageStatusBar`（与 `ApplyPageOrientation` 并列，只在游戏页生效）：API 35 以下改 `window.statusBarColor`、API 35+ 被系统忽略（那时已被强制 edge-to-edge，页面自己就铺到状态栏下面），但**状态栏图标明暗两边都要管**（`#484050` 底上画深色图标 = 看不见，离开游戏页必须还原）。
 - **下载候选地址 / 测速排序 / 源的 host 与角色判定只在 `common/DownloadUrls.ets` 里写一份**（对应安卓 `install/DownloadUrls.kt`，规则向量 `shared/cases/download.json`）：本地调试包走单源、有直连兜底才跳过测速失败的镜像、兜底永远排最后、空 assetUrl 无候选——这几条改错都只在真机下载时才看得出来。
 - **新增作弊条目只改 `shared/cheats.json` + 新增一个 `shared/js/cheats/<id>.js`**，然后跑 `node scripts/gen-shared.mjs`（见 [`docs/cheats.md`](./docs/cheats.md)、[`shared/README.md`](./shared/README.md)）。两端的注册表（`entry/src/main/ets/model/Cheats.ets`、`android/.../cheat/Cheats.kt`）是**生成物，不要手改**；UI/状态/注入会自动生效。
   - ⚠️ 命名：该功能在 **UI 上叫「参数调整」**（`作弊` 字样会触发应用商店审核风险），代码/文档沿用 `cheat` 命名。**新增任何用户可见文案都用「参数调整」**。
@@ -87,6 +89,30 @@ HDC=/Applications/DevEco-Studio.app/Contents/sdk/default/openharmony/toolchains/
 "$HDC" shell aa test -b com.lichtcui.pokelauncher -m entry_test -s unittest OpenHarmonyTestRunner -s timeout 60000
 # 通过判据：输出 `OHOS_REPORT_RESULT: ... Failure: 0, Error: 0`
 ```
+
+### 视觉令牌的真机像素对账（`scripts/sample-screenshot-colors.mjs`）
+
+令牌层只能证明「写出来的颜色是同一个值」，证明不了「真机渲染出来的就是那个值」——两端各翻过一次车（鸿蒙 `Text` 不给 `fontColor` 走框架默认 `#313131`；安卓 `Text` 不给 `color` 取 `LocalContentColor`、没包 `Surface` 时是**纯黑** `#000000`，代码注释里还写着「= Material3 `onSurface`」），**两次都是真机像素对账才发现的**。所以视觉改动要过这道闸：
+
+```bash
+# 安卓：uiautomator dump（XML）+ screencap
+$ADB exec-out screencap -p > /tmp/pk/home.png
+$ADB shell uiautomator dump /sdcard/ui.xml && $ADB pull /sdcard/ui.xml /tmp/pk/home.xml
+node scripts/sample-screenshot-colors.mjs /tmp/pk/home.png --dump /tmp/pk/home.xml \
+  --exact --match 离线资源已就绪 --expect textPrimary --match 诊断 --expect textTertiary
+# → 逐元素打「背景色 → 最暗够量簇 + top 列表」，对不上退出码 1
+
+# 鸿蒙：uitest dumpLayout（JSON）+ screenCap（同一套脚本，bounds 坐标一致）
+$HDC shell uitest dumpLayout -p /data/local/tmp/ui.json -a && $HDC file recv /data/local/tmp/ui.json /tmp/pk/ui.json
+$HDC shell uitest screenCap -p /data/local/tmp/s.png && $HDC file recv /data/local/tmp/s.png /tmp/pk/s.png
+node scripts/sample-screenshot-colors.mjs /tmp/pk/s.png --dump /tmp/pk/ui.json --all
+```
+
+⚠️ 四条坑（脚本已在注释里写死理由）：① 截图**必须**无损 PNG（`snapshot_display` 的 JPEG 会把 `#DA3838` 偏成 `#DA3738`）；② 判据取「非背景的最暗够量簇」而不是众数（字形抗锯齿会糊出一串混合色，众数永远是背景）；③ `--match` 是子串匹配（`设置` 会同时命中「运行设置」），精确比对加 `--exact`，带空格的文案加引号；④ **`--expect` 认令牌名（`theme.json` + `ui.json`，如 `GAME_BG_COLOR`）、`#RRGGBB` 与裸 `RRGGBB`**（`--expect 484050`——shell 会把 `#` 后的东西当注释吞掉，裸写法反而常用）。判定有两路：**文字色**（非背景的最暗够量簇）与**整区纯色**（区域背景本身就是期望色，如游戏页的 `#484050` 带、法律页的 `#FFF8E8` 提示条）；两路都不中才退出码 1。
+
+⚠️ **哪些元素不能做像素判据**：半透明令牌（`scrim` / `scrimLight` / `scrimHeavy` / `gamePanel`，alpha ≠ `FF`）会被叠到下层内容上，采样值**必然**不等于令牌值 —— 脚本对这类期望值直接标「半透明色，像素对账不适用」并**不计失败**；同理**被 `.alpha()` 淡出的控件**（游戏页「返回」按钮 3s 后淡到 `0.2f`，白字实测被压成 `#2d2932`）也只能读源码确认，别把它当成色值 bug；**被 dump 截断的碎片节点**（高/宽 < 8px，如滚列表行尾那个 `›` 实测只给到 21×3）同样跳过。
+
+⚠️ **设备坑**：灭屏状态下 `uiautomator dump` / `run-as` 会**挂死**（本机 ALT-AL00 实测），先 `$ADB shell input keyevent KEYCODE_WAKEUP`（或看 `dumpsys power | grep mWakefulness`）；另外这台设备的 adb shell 长输出经常被吞，取证时宁可「把检查写成脚本文件 + 只打印退出码/极短 token」。
 
 ### 调试开关（`common/Const.ets`）
 

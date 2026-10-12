@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -48,15 +48,19 @@ internal fun LauncherTopBar(
         title = { Text(title, fontSize = 20.sp) },
         navigationIcon = {
             if (onBack != null) {
-                IconButton(onClick = onBack) { Text("‹", fontSize = 30.sp) }
+                // 两处钉子（`IconButton` 的 `colors` + `TopAppBar` 的 `navigationIconContentColor`）：
+                // 都不钉时 Material3 走 `onSurfaceVariant`（= `textTertiary` `#999999`），
+                // 而鸿蒙那边同一个「‹」是 `THEME.textPrimary`（`#333333`）——30sp 的大字形，差一档就看得出来。
+                IconButton(
+                    onClick = onBack,
+                    colors = IconButtonDefaults.iconButtonColors(contentColor = THEME.textPrimary)
+                ) { Text("‹", fontSize = 30.sp) }
             }
         },
         actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            titleContentColor = MaterialTheme.colorScheme.onSurface,
-            // 返回箭头显式 pin 成 textPrimary：Material3 默认走 onSurfaceVariant（= textTertiary #999999），
-            // 而鸿蒙那边同一个「‹」是 THEME.textPrimary（#333333）—— 30sp 的大字形，差一档就看得出来。
+            containerColor = THEME.surface,
+            titleContentColor = THEME.textPrimary,
             navigationIconContentColor = THEME.textPrimary
         )
     )
@@ -71,7 +75,7 @@ internal fun GroupTitle(text: String) {
     Text(
         text,
         fontSize = 13.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = THEME.textTertiary,
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 6.dp)
@@ -83,13 +87,13 @@ internal fun GroupTitle(text: String) {
 internal fun RowDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(start = 16.dp),
-        color = MaterialTheme.colorScheme.outlineVariant
+        color = THEME.divider
     )
 }
 
 @Composable
 private fun Chevron() {
-    Text("›", fontSize = 20.sp, color = MaterialTheme.colorScheme.outline)
+    Text("›", fontSize = 20.sp, color = THEME.iconFaint)
 }
 
 /**
@@ -101,7 +105,7 @@ internal fun NavRow(
     label: String,
     value: String = "",
     showArrow: Boolean = false,
-    valueColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    valueColor: Color = THEME.textTertiary,
     onClick: (() -> Unit)? = null
 ) {
     // 不用 Modifier.then(...)，也不抽 Modifier 扩展函数：本机的 compose lint 检查器
@@ -121,7 +125,7 @@ internal fun NavRow(
         Text(
             label,
             fontSize = 16.sp,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = THEME.textPrimary,
             modifier = Modifier.weight(1f)
         )
         if (value.isNotEmpty()) {
@@ -160,7 +164,7 @@ internal fun StatusRow(
         Text(
             label,
             fontSize = 16.sp,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = THEME.textPrimary,
             modifier = Modifier.weight(1f)
         )
         Text(status, fontSize = 14.sp, color = statusColor)

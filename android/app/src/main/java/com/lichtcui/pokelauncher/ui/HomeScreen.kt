@@ -29,11 +29,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -151,7 +151,7 @@ fun HomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(THEME.background)
     ) {
         // 右上角：诊断入口常驻；设置入口仅就绪态（与鸿蒙版一致）
         Row(
@@ -162,18 +162,18 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onOpenDiagnostics) {
-                Text("诊断", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("诊断", fontSize = 13.sp, color = THEME.textTertiary)
             }
             if (state == HomeState.READY) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .background(THEME.surfaceVariant)
                         .clickable(onClick = onOpenSettings),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("⚙", fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("⚙", fontSize = 18.sp, color = THEME.brand)
                 }
             }
         }
@@ -229,7 +229,7 @@ fun HomeScreen(
                         Text(
                             controller.downloadError,
                             fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.error,
+                            color = THEME.brand,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -252,9 +252,9 @@ fun HomeScreen(
 @Composable
 private fun CheckingView() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        CircularProgressIndicator(color = THEME.brand)
         Spacer(Modifier.height(12.dp))
-        Text("正在检查本地资源…", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("正在检查本地资源…", fontSize = 13.sp, color = THEME.textTertiary)
     }
 }
 
@@ -290,7 +290,7 @@ private fun NotDownloadedView(
         Text(
             "本应用是 PokeRogue 的离线安卓版，安装资源后即可断网游玩",
             fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = THEME.textSecondary,
             textAlign = TextAlign.Center
         )
 
@@ -299,7 +299,7 @@ private fun NotDownloadedView(
         Card(
             modifier = Modifier.fillMaxWidth(0.92f),
             shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            colors = CardDefaults.cardColors(containerColor = THEME.surfaceVariant)
         ) {
             Column(
                 modifier = Modifier
@@ -332,7 +332,7 @@ private fun NotDownloadedView(
                 "发现未完成的下载：${pending.tag} 已完成 ${Format.bytes(pending.received)}（${pending.percent}%），" +
                     "可点「继续下载」从断点续传",
                 fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = THEME.textTertiary,
                 textAlign = TextAlign.Center
             )
         }
@@ -361,7 +361,7 @@ private fun NotDownloadedView(
             Text(
                 "$storageProblem（可用 ${Format.bytes(controller.freeBytes)}）",
                 fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.error,
+                color = THEME.brand,
                 textAlign = TextAlign.Center
             )
         }
@@ -376,7 +376,7 @@ private fun NotDownloadedView(
                 Text(
                     "下载太慢？复制下方直链自行下载资源包，再用「上传资源」导入",
                     fontSize = 12.sp,
-                    color = hint()
+                    color = THEME.textSecondary
                 )
                 if (mirrorUrl.isNotEmpty()) {
                     CopyUrlRow("镜像", mirrorUrl, context)
@@ -412,7 +412,7 @@ private fun CopyUrlRow(label: String, url: String, context: Context) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(label, fontSize = 12.sp, color = hint())
+        Text(label, fontSize = 12.sp, color = THEME.textSecondary)
         Text(
             url,
             modifier = Modifier
@@ -440,8 +440,8 @@ private fun InfoRow(label: String, value: String) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+        Text(label, fontSize = 14.sp, color = THEME.textSecondary)
+        Text(value, fontSize = 14.sp, color = THEME.link)
     }
 }
 
@@ -471,7 +471,7 @@ private fun DownloadFlowView(
 
         if (hidesProgress(phase)) {
             Spacer(Modifier.height(8.dp))
-            Text("请勿关闭应用", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("请勿关闭应用", fontSize = 13.sp, color = THEME.textSecondary)
         } else {
             Spacer(Modifier.height(16.dp))
             // 进度条：百分比居中，白字 + 深色阴影（红底/灰底上都看得清）
@@ -519,7 +519,7 @@ private fun DownloadFlowView(
                 Text(
                     speedText + (if (speedText.isNotEmpty() && etaText.isNotEmpty()) " · " else "") + etaText,
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.primary
+                    color = THEME.brand
                 )
             }
 
@@ -556,10 +556,13 @@ private fun DownloadFlowView(
                 TextButton(onClick = {
                     confirmCancel = false
                     onCancel()
-                }) { Text("确定取消", color = MaterialTheme.colorScheme.error) }
+                }) { Text("确定取消", color = THEME.brand) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmCancel = false }) { Text("继续下载") }
+                TextButton(
+                    onClick = { confirmCancel = false },
+                    colors = ButtonDefaults.textButtonColors(contentColor = THEME.textMuted)
+                ) { Text("继续下载") }
             }
         )
     }
@@ -586,7 +589,7 @@ private fun ReadyView(
         Spacer(Modifier.height(12.dp))
         Text("离线资源已就绪", fontSize = 20.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(6.dp))
-        Text("版本 $versionText", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("版本 $versionText", fontSize = 13.sp, color = THEME.textSecondary)
 
         Spacer(Modifier.height(16.dp))
         Button(
@@ -609,7 +612,7 @@ private fun ReadyView(
             Text(
                 blockReason,
                 fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.error,
+                color = THEME.brand,
                 textAlign = TextAlign.Center
             )
         }
@@ -624,7 +627,7 @@ private fun ReadyView(
                     .clickable(onClick = onOpenCheats)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = THEME.textTertiary
             )
         }
     }
@@ -671,7 +674,7 @@ private fun AppUpdateDialog(result: AppUpdateResult, controller: SpikeController
                         Text(
                             "${apk.progressPercent}%",
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = THEME.textTertiary,
                             modifier = Modifier.padding(top = 6.dp)
                         )
                     }
@@ -680,9 +683,9 @@ private fun AppUpdateDialog(result: AppUpdateResult, controller: SpikeController
                             detail,
                             fontSize = 13.sp,
                             color = if (apk.phase == ApkUpdatePhase.FAILED) {
-                                MaterialTheme.colorScheme.error
+                                THEME.brand
                             } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                                THEME.textTertiary
                             },
                             modifier = Modifier.padding(top = 10.dp)
                         )
@@ -696,7 +699,8 @@ private fun AppUpdateDialog(result: AppUpdateResult, controller: SpikeController
                     runApkUpdateAction(controller, context, result, action)
                     // 不关弹窗：按下去它自己就变成进度界面（见上方 KDoc）。
                     // 关掉的话用户会以为更新已取消，而下载其实还在跑。
-                }
+                },
+                colors = ButtonDefaults.textButtonColors(contentColor = THEME.brand)
             ) {
                 Text(
                     when (action) {
@@ -708,7 +712,12 @@ private fun AppUpdateDialog(result: AppUpdateResult, controller: SpikeController
             }
         },
         dismissButton = if (dismissible) {
-            { TextButton(onClick = onDismiss) { Text("稍后") } }
+            {
+                TextButton(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.textButtonColors(contentColor = THEME.textMuted)
+                ) { Text("稍后") }
+            }
         } else {
             null
         }
@@ -718,7 +727,7 @@ private fun AppUpdateDialog(result: AppUpdateResult, controller: SpikeController
 // ─────────────────────────── 小工具 ───────────────────────────
 
 @Composable
-private fun hint(): Color = MaterialTheme.colorScheme.onSurfaceVariant
+private fun hint(): Color = THEME.textTertiary
 
 /** API 33+ 且未授权时申请通知权限（下载由前台服务承载，没有通知体验很差） */
 private fun requestNotificationPermissionIfNeeded(context: Context, launch: (String) -> Unit) {

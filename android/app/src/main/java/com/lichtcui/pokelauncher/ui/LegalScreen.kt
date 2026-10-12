@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,7 +57,7 @@ fun LegalScreen(onBack: () -> Unit) {
                     if (index > 0) {
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 16.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant
+                            color = THEME.divider
                         )
                     }
                     LegalSectionBlock(section)
@@ -67,7 +66,7 @@ fun LegalScreen(onBack: () -> Unit) {
                     Text(
                         LEGAL_UPDATED_AT,
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = THEME.textFaint,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 24.dp),
@@ -92,12 +91,12 @@ private fun LegalSectionBlock(section: LegalSection) {
                 modifier = Modifier
                     .width(4.dp)
                     .height(18.dp)
-                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp))
+                    .background(THEME.brand, RoundedCornerShape(2.dp))
             ) {}
             Text(
                 section.title,
                 fontSize = 17.sp,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = THEME.textTitle,
                 modifier = Modifier.padding(start = 8.dp)
             )
         }
@@ -106,7 +105,7 @@ private fun LegalSectionBlock(section: LegalSection) {
                 paragraph,
                 fontSize = 14.sp,
                 lineHeight = 22.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = THEME.textBody,
                 modifier = Modifier.padding(top = if (index == 0) 10.dp else 8.dp)
             )
         }

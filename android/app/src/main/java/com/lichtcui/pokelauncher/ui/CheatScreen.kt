@@ -13,10 +13,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -103,7 +103,7 @@ fun CheatScreen(onBack: () -> Unit) {
                         "参数调整未开启：打开上面的总开关后，下面的条目才能调整。" +
                             "关闭状态下游戏页完全不注入，行为与官方版一致。",
                         fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = THEME.textTertiary,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -139,7 +139,7 @@ fun CheatScreen(onBack: () -> Unit) {
                     "改动会在重载游戏页后生效（打靶页的「重载」或重新进入游戏）。" +
                         "开关只影响本机，联机模式请自行斟酌。",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = THEME.textTertiary,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp)
@@ -160,10 +160,13 @@ fun CheatScreen(onBack: () -> Unit) {
                         CheatState.setMaster(true)
                         masterEnabled = CheatState.isMasterEnabled()
                     }
-                ) { Text("仍然开启", color = MaterialTheme.colorScheme.error) }
+                ) { Text("仍然开启", color = THEME.brand) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmEnable = false }) { Text("取消") }
+                TextButton(
+                    onClick = { confirmEnable = false },
+                    colors = ButtonDefaults.textButtonColors(contentColor = THEME.textMuted)
+                ) { Text("取消") }
             }
         )
     }
@@ -192,7 +195,7 @@ private fun RiskBanner() {
         Text(
             "账号风险：开启后存档可能被官方标记/封禁，且已污染的存档不建议导入在线版。",
             fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.error
+            color = THEME.brand
         )
         Text(
             "兼容性风险：参数调整依赖应用内部实现，资源更新后可能失效或表现异常。",
@@ -210,7 +213,7 @@ private fun MasterRow(enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        colors = CardDefaults.cardColors(containerColor = THEME.surfaceVariant)
     ) {
         Row(
             modifier = Modifier
@@ -219,11 +222,11 @@ private fun MasterRow(enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("参数调整总开关", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text("参数调整总开关", fontSize = 16.sp, color = THEME.textPrimary)
                 Text(
                     "关闭时游戏页不注入任何脚本（默认关闭）",
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = THEME.textTertiary,
                     modifier = Modifier.padding(top = 3.dp)
                 )
             }
@@ -238,7 +241,7 @@ private fun GroupHeader(group: CheatGroup, first: Boolean) {
         if (!first) {
             HorizontalDivider(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
-                color = MaterialTheme.colorScheme.outlineVariant
+                color = THEME.divider
             )
         }
         Row(
@@ -251,20 +254,20 @@ private fun GroupHeader(group: CheatGroup, first: Boolean) {
                 modifier = Modifier
                     .width(4.dp)
                     .height(18.dp)
-                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp))
+                    .background(THEME.brand, RoundedCornerShape(2.dp))
             ) {}
             Text(
                 group.title,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = THEME.textTitle,
                 modifier = Modifier.padding(start = 8.dp)
             )
         }
         Text(
             group.subtitle,
             fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = THEME.textTertiary,
             modifier = Modifier.padding(start = 28.dp, bottom = 4.dp)
         )
     }
@@ -288,12 +291,12 @@ private fun CheatRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(cheat.name, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+                Text(cheat.name, fontSize = 16.sp, color = THEME.textPrimary)
                 if (cheat.desc.isNotEmpty()) {
                     Text(
                         cheat.desc,
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = THEME.textTertiary,
                         modifier = Modifier.padding(top = 3.dp)
                     )
                 }
@@ -335,7 +338,7 @@ private fun ParamRow(
         Text(
             param.label,
             fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = THEME.textMuted,
             modifier = Modifier.width(52.dp)
         )
         Slider(
@@ -353,7 +356,7 @@ private fun ParamRow(
         Text(
             CheatFormat.displayValue(param, value),
             fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = THEME.textPrimary,
             textAlign = TextAlign.End,
             modifier = Modifier.width(56.dp)
         )

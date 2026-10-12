@@ -60,8 +60,9 @@ node scripts/gen-shared.mjs --check  # 只校验（生成文件是否过期 + �
   （`background` / `surface` / `onBrand` / `onScrim` 都是白），**不要去重**。
   另外**鸿蒙的 `Text` 必须显式写 `.fontColor(...)`**（`checkHarmonyTextColor` 扫全目录；扫之前会抹掉
   注释与字符串，所以 `// Text('…')` 不算）：不写就用**框架默认色**（真机实测渲染 `#313131`），
-  那个值既不在 `theme.json` 里、也不在源码里，系统深色模式或框架升级一动就静默换色，
-  而安卓同位置的默认值是 Material3 `onSurface`（`#333333`）——本来就不是同一个。
+  那个值既不在 `theme.json` 里、也不在源码里，系统深色模式或框架升级一动就静默换色。
+  **安卓侧四条对应护栏**（`checkAndroidColorRoles`）：UI 源码里不许出现 `MaterialTheme.colorScheme.*`
+  （显式传色一律 `THEME.*`），且根组件必须是 `Surface(color = THEME.…)`。
   大标题与返回箭头统一 pin 到 `textPrimary`（`#333333`，跟鸿蒙原观感一致、零视觉变化）：
   首页三个大标题（未安装 / 下载流程 / 就绪）、设置 / 参数调整 / 法律三个二级页大标题，
   以及安卓 `LauncherTopBar` 的 `navigationIconContentColor`（不写就落到 `onSurfaceVariant` `#999999`，
@@ -123,13 +124,30 @@ node scripts/gen-shared.mjs --check  # 只校验（生成文件是否过期 + �
 
 颜色令牌只能管**写出来的**颜色。`Text` 不写 `fontColor` 时用的是框架默认色（鸿蒙真机实测渲染
 `#313131`）——它既不在 `theme.json` 里、也不在两端任何源码里，令牌层看不见它：系统深色模式或框架
-升级换掉它就静默变色，而安卓同位置的默认值是 Material3 `onSurface`（`textPrimary` `#333333`），
-默认值本来就不同。所以 `checkHarmonyTextColor` 要求鸿蒙 UI 里每个 `Text(...)` 链上必须出现
+升级换掉它就静默变色。所以 `checkHarmonyTextColor` 要求鸿蒙 UI 里每个 `Text(...)` 链上必须出现
 `.fontColor(...)`（先做括号配对再顺序读链式调用，扫前抹掉注释与字符串，`// Text('…')` 不误报）。
 
-桌面上的另一半管不到：安卓这边 `colorScheme.onSurface` / `onBackground` 都映射到 `textPrimary`，
-所以「不写 color」是被令牌固定住的；真正会漂的是**组件自己给内容色**的槽位
-（`TopAppBar` 的 `navigationIconContentColor` 就是），那条只能靠写死在代码里，护栏看不出对错。
+安卓这一半原来只靠「角色映射把默认值钉住」，**真机对账时被推翻**：Compose 的 `Text` 不写 `color`
+取的是 `LocalContentColor`，而它的兜底是**纯黑 `#000000`**（不是 Material3 的 `onSurface`）——
+首页三个大标题在真机上就是这么黑着渲染的，与鸿蒙的 `#333333` 对不上。所以 `checkAndroidColorRoles`
+钉四条：
+
+1. **UI 源码里不许出现 `MaterialTheme.colorScheme.*`**。映射（`ui/Theme.kt`）只用来稳住**组件内部**的
+   默认色，业务代码再引用角色名就等于又开了一套语义：真机上先是「次级文字一律 `onSurfaceVariant`
+   一把梭」把 `textSecondary` `#888888` / `textMuted` `#666666` / `textBody` `#555555` 全部压成
+   `#999999`，屏幕上就是一整片同深度的灰。
+2. **根组件必须 `Surface(color = THEME.…)`**。套上之后 `LocalContentColor` = `contentColorFor(background)`
+   = `onBackground` = `textPrimary`，「不写 color」才真的被令牌固定住。
+3. **`AlertDialog` 的 `confirmButton` / `dismissButton` 必须钉色**。不钉时 `TextButton` 取
+   Material3 默认 `contentColor = colorScheme.primary`（= `brand` `#DA3838`），次要按钮
+   （「继续下载」「稍后」）会跟主操作一样红；鸿蒙那两份 `promptAction.showDialog` 是明确给的
+   （取消 = `textMuted` `#666666`、主操作 = `brand`）。
+4. **根组件必须调 `ApplyPageStatusBar`**。窗口级颜色也算视觉令牌：鸿蒙 `GamePage.onPageShow()`
+   会 `setWindowBackground(GAME_BG_COLOR)`（注释：会显示在安全区/系统栏留白处），安卓少了这步
+   就真机上留一条白带（实测顶带 `#ffffff`、底带 `#484050`）。
+
+⚠️ 护栏有个边界：它只能管**写在 UI 源码里的**色，管不到「组件自己给内容色」的槽位（见第 3、4 条
+就是两个真实例子——`TextButton` 和窗口底色都曾是「没人写、但渲染出来就是有色」的）。
 
 ## 反向护栏：向量必须真被用上
 
@@ -171,8 +189,10 @@ node scripts/gen-shared.mjs --check  # 只校验（生成文件是否过期 + �
 | 参数取值 / 展示向量 | ✅ 实测：新增 `cheat.json` 后两端同时接上 —— 安卓 `CheatFormatTest`（16 例）与鸿蒙 `CheatFormat.test.ets` 遍历同一批 23 条向量；把两端 `displayValue` 的拼接方向改成相反 → 鸿蒙侧 Node 复跑与安卓单测同时红。旧实现的两个真实分叉已修：鸿蒙单位方向（`10x` → `x10`）、安卓 `displayValue` 越界取 label 的判定。 |
 | 共享文案 / 展示常量 | ✅ 实测：`shared/ui.json` 的 13 条生成 `SharedUi.ets` / `SharedUi.kt`；首页流程标题与阶段说明（下载 / 解压 / 就绪 / 测速 / 连接中 / 暂停）、进度行的「剩余」前缀、存储不足提示（两端同一条 + 同一个格式化器）、完成 / 失败通知、游戏页背景色（两端统一 `#484050`）全部改为引用生成物；`checkUiUsage` 反向要求业务代码引用（逐文件列了「必须出现」与「不许再内联」的片段），内联回去即失败。 |
 | 视觉令牌（颜色） | ✅ 实测：`shared/theme.json` 的 28 个令牌（24 个不同 hex，其中 `#FFFFFF` 有 4 个语义名、`#99000000` 有 2 个）生成 `common/Theme.ets` / `ui/Theme.kt`（安卓那份同时是 Material3 亮色方案，36 个角色必顶写全）。两端 UI 里原本 41 种颜色字面量（仅 5 个同值、主题相反）全部改为引用令牌，机械替换后 `--check` 一次性通过。**护栏反向测过**：把写死的 hex 写回去 → 报出文件与行号（鸿蒙 `LauncherViews.ets:35` / 安卓 `HomeScreen.kt:430`，改回即过）；把只被一处引用的令牌（`gamePanel`）的引用删掉 → 报「僵尸令牌」。⚠️ 边界：Material3 角色映射本身也算引用，所以只被角色映射用到的令牌不会报僵尸（有意如此——那些角色是给 Compose 组件读的）。 |
-| 视觉令牌：真机像素对账 | ✅ 鸿蒙真机（`uitest screenCap` 无损 PNG + `uitest dumpLayout` 拿 bounds 定位区域）：首页未下载态逐值命中令牌 —— 页面底 `#FFFFFF`（`dumpLayout` 的 `backgroundColor` 也是 `#FFFFFFFF`）、主按钮 `#DA3838` + 白字、信息卡 `#F7F7F7`、次按钮 `#F2F2F2`、字段名 `#888888`、字段值 `#333333`；另有脚本逐处核对鸿蒙 11 个文件的 104 处令牌引用与旧 hex **全部同值**（令牌化没动鸿蒙外观）。⚠️ `snapshot_display` 的 JPEG 会偏色（`#DA3838` → `#DA3738`），像素判据要用 `screenCap` 的 PNG。 |
-| 文字颜色（不被默认值管的部分） | ✅ 实测：真机像素对账发现**大标题没被令牌固定** —— 首页三个大标题与三个二级页大标题都没写 `fontColor`，走框架默认色（实测渲染 `#313131`），安卓同位置是 `onSurface` `#333333`；安卓 `LauncherTopBar` 的返回箭头落到 `navigationIconContentColor` = `onSurfaceVariant` `#999999`，而鸿蒙同一个「‹」是 `#333333`。已全部 pin 到 `textPrimary`（鸿蒙零视觉变化）。**护栏反向测过**：删掉任一处 `.fontColor` → 报文件与行号；新增 `checkHarmonyTextColor` 对注释/字符串里的 `Text(` 不误报（先做括号配对、扫前抹掉注释与字符串）。 |
+| 视觉令牌：真机像素对账 | ✅ 鸿蒙真机（`uitest screenCap` 无损 PNG + `uitest dumpLayout` 拿 bounds 定位区域；现已脚本化：`node scripts/sample-screenshot-colors.mjs`）：首页未下载态逐值命中令牌 —— 页面底 `#FFFFFF`（`dumpLayout` 的 `backgroundColor` 也是 `#FFFFFFFF`）、主按钮 `#DA3838` + 白字、信息卡 `#F7F7F7`、次按钮 `#F2F2F2`、字段名 `#888888`、字段值 `#333333`；另有脚本逐处核对鸿蒙 11 个文件的 104 处令牌引用与旧 hex **全部同值**（令牌化没动鸿蒙外观）。⚠️ `snapshot_display` 的 JPEG 会偏色（`#DA3838` → `#DA3738`），像素判据要用 `screenCap` 的 PNG。 |
+| 视觉令牌：真机像素对账（安卓） | ⚠️ **部分通过**（设备中途掉线）：`adb exec-out screencap -p`（PNG 无损）+ `uiautomator dump` 的文本 bounds 裁区域采样（取非背景主色，≥20px 阈值、抗锯齿混合色不参评），脚本 `node scripts/sample-screenshot-colors.mjs`（两端通用：鸿蒙吃 `uitest dumpLayout` JSON + `screenCap`，`--match/--expect` 可直接对令牌断言），逐值命中 —— 首页大标题 `#333333` / 版本行 `#888888` / 齿轮 `#DA3838`、设置页 分组小标题 `#999999` + 行值 `#999999` + 分段控件未选中 `#666666` + 说明行 `#888888` + 页脚 `#BBBBBB` +「›」`#CCCCCC` + 页标题与「‹」`#333333`、参数调整页 分组标题 `#1A1A1A` + 参数名 `#666666` + 取值 `#333333`、两个弹窗「取消」`#666666` + 确认按钮 `#DA3838`、法律页 章节标题 `#1A1A1A` + 正文 `#555555` + 「最近更新」`#BBBBBB` + 提示条 `#FFF8E8`/`#C77700`。未覆盖：游戏页底 `#484050`、未安装态首页（详见 [`docs/android-port.md`](./docs/android-port.md) §4.4 P3-21）。 |
+| 文字颜色（不被默认值管的部分） | ✅ 实测：真机像素对账发现**大标题没被令牌固定** —— 鸿蒙首页三个大标题与三个二级页大标题都没写 `fontColor`，走框架默认色（实测渲染 `#313131`）；鸿蒙 `LauncherTopBar` 的返回箭头落到 `navigationIconContentColor` = `onSurfaceVariant` `#999999`，而鸿蒙同一个「‹」是 `#333333`。已全部 pin 到 `textPrimary`（鸿蒙零视觉变化）。**护栏反向测过**：删掉任一处 `.fontColor` → 报文件与行号；新增 `checkHarmonyTextColor` 对注释/字符串里的 `Text(` 不误报（先做括号配对、扫前抹掉注释与字符串）。<br>安卓那半当年的结论（「不写 color 就是 `onSurface` `#333333`，被令牌固定住了」）**被真机推翻**：Compose 的 `Text` 取的是 `LocalContentColor`，没包 `Surface` 时是**纯黑**——首页大标题实测 `#000000`。现在钉四条护栏（`checkAndroidColorRoles`）：UI 源码不许出现 `MaterialTheme.colorScheme.*`（次级文字曾一律 `onSurfaceVariant` 把 `#888888`/`#666666`/`#555555` 压成 `#999999`）、根组件必须 `Surface(color = THEME.…)`、弹窗的 `confirmButton`/`dismissButton` 必须钉色（不钉 = 次要按钮也变品牌红）、根组件必须调 `ApplyPageStatusBar`（游戏页状态栏留白也要是 `GAME_BG_COLOR`）；四条都反向测过（改回/删掉即报行号）。|
+| 窗口级颜色（状态栏留白） | ✅ 实测：安卓游戏页顶带 `#ffffff`、底带 `#484050` —— 鸿蒙 `GamePage.onPageShow()` 会 `setWindowBackground(GAME_BG_COLOR)`，安卓缺这一步。补上 `ui/PageWindow.kt` 的 `ApplyPageStatusBar`（API 35 以下改 `statusBarColor`、以上靠 edge-to-edge 兜底，状态栏图标明暗两边都管）后重测：顶带与底带**都是 `#484050`**（整区纯色命中，剩 2224 个白像素是状态栏时钟/图标）。ⓘ 工具侧同步修了三个假警报：区域本身就是期望色时按「**整区纯色**」判过（以前纯色带一律报错）、`--expect` 收裸 `RRGGBB`（`#` 会被 shell 当注释）、半透明令牌与 `.alpha()` 淡出的控件标「像素判据不适用」且不计失败。|
 | 下载源向量 | ✅ 实测 5 种改法全被拦（鸿蒙 `common/DownloadUrls.ets` 各改一处、改完即还原，安卓侧同一套向量由 `DownloadUrlsTest` 跑）：删掉「空 assetUrl → 无候选」守卫、超时（speed 0）不再当失败跳过、直连兜底不再排最后、本地调试包不再走单源、镜像前缀判断松成「以 `https://github.com` 开头」。 |
 | 缓存语义向量 | ✅ 实测 5 种改法全被拦：鸿蒙漏掉 `.htm` 判定、鸿蒙去掉大小写归一（`/INDEX.HTML` 会被缓存一年）、向量里删掉 `webmanifest` 那条、向量里长缓存期望被改掉、安卓 `HttpCache` 去掉大小写归一（`HttpCacheTest` 红）。 |
 | 该脚本挂在 `--check` 上 | ✅ 实测：改坏一条向量（`1048575 → "1023.9 KB"`）→ 两端构建都会失败在 `checkSharedCode`；去掉鸿蒙 `formatSpeed` 的 `isFinite` 兜底 → 同样失败（这条正是脚本第一次跑就抓出来的：`formatSpeed(NaN)` 会显示 `NaN KB/s`，已修）。 |

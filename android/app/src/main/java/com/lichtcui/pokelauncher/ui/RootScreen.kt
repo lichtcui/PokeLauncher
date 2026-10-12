@@ -3,12 +3,15 @@ package com.lichtcui.pokelauncher.ui
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.lichtcui.pokelauncher.appupdate.ApkUpdatePhase
 import com.lichtcui.pokelauncher.appupdate.ApkUpdater
@@ -29,8 +32,14 @@ import com.lichtcui.pokelauncher.core.Const
  * 首页 ─→ 游戏页
  * ```
  *
- * 两条不变量：
+ * 三条不变量：
+ * 0. **根组件必须套 `Surface(THEME.background)`**：Compose 的 `Text` 不写 `color` 时取
+ *    `LocalContentColor`，而它的兜底是**纯黑**（`0x000000`）——首页那几行不写 color 的标题
+ *    在真机上就是这么渲染成 `#000000` 的（鸿蒙那边是 `#333333`）。包一层 Surface 后
+ *    兜底变成 `contentColorFor(background) = onBackground = textPrimary`，两端同色。
  * 1. **只有游戏页用「屏幕方向」偏好**（[ApplyPageOrientation]），其余页面手机上恒竖屏；
+ *    **游戏页还要把状态栏区域也刷成游戏底色**（[ApplyPageStatusBar]）——两条都是窗口级属性，
+ *    都只在游戏页生效，所以并排放在根组件里；
  * 2. **只有一个 [BackHandler]**，其 `when` 分支顺序必须与下面显示用的 `when` 完全一致。
  *    用多个 BackHandler 时，`showCheats` 与 `showSettings` 同时为真会出现
  *    「退出设置却还停在参数调整页」的抢事件问题。
@@ -44,6 +53,7 @@ fun PokeLauncherApp(controller: SpikeController) {
         var showSpike by remember { mutableStateOf(false) }
 
         ApplyPageOrientation(gamePageActive = controller.showGame)
+        ApplyPageStatusBar(gamePageActive = controller.showGame)
 
         // 自更新包下载完就交给系统安装器（与当前在哪个页面无关，所以放在根组件）。
         // 键是「阶段 + 文件名」：从安装器返回后阶段不变，不会重复弹安装器（否则会变成死循环）。
@@ -73,29 +83,31 @@ fun PokeLauncherApp(controller: SpikeController) {
             }
         }
 
-        when {
-            controller.showGame -> GameScreen(controller)
-            showLegal -> LegalScreen(onBack = { showLegal = false })
-            showCheats -> CheatScreen(onBack = { showCheats = false })
-            showSettings -> SettingsScreen(
-                spike = controller,
-                onBack = { showSettings = false },
-                onOpenCheats = { showCheats = true },
-                onOpenLegal = { showLegal = true },
-                onOpenSpike = { showSpike = true },
-                onTriggerUpdate = {
-                    // 回首页后由首页发起下载（只有首页能申请通知权限：需要 Activity 的 launcher）
-                    controller.requestUpdate()
-                    showSettings = false
-                }
-            )
-            showSpike -> SpikeScreen(controller, onBack = { showSpike = false })
-            else -> HomeScreen(
-                controller = controller,
-                onOpenSettings = { showSettings = true },
-                onOpenCheats = { showCheats = true },
-                onOpenDiagnostics = { showSpike = true }
-            )
+        Surface(color = THEME.background, modifier = Modifier.fillMaxSize()) {
+            when {
+                controller.showGame -> GameScreen(controller)
+                showLegal -> LegalScreen(onBack = { showLegal = false })
+                showCheats -> CheatScreen(onBack = { showCheats = false })
+                showSettings -> SettingsScreen(
+                    spike = controller,
+                    onBack = { showSettings = false },
+                    onOpenCheats = { showCheats = true },
+                    onOpenLegal = { showLegal = true },
+                    onOpenSpike = { showSpike = true },
+                    onTriggerUpdate = {
+                        // 回首页后由首页发起下载（只有首页能申请通知权限：需要 Activity 的 launcher）
+                        controller.requestUpdate()
+                        showSettings = false
+                    }
+                )
+                showSpike -> SpikeScreen(controller, onBack = { showSpike = false })
+                else -> HomeScreen(
+                    controller = controller,
+                    onOpenSettings = { showSettings = true },
+                    onOpenCheats = { showCheats = true },
+                    onOpenDiagnostics = { showSpike = true }
+                )
+        }
         }
     }
 }

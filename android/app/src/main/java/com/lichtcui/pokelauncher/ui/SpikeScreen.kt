@@ -74,7 +74,7 @@ internal fun SpikeScreen(controller: SpikeController, onBack: () -> Unit) {
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = THEME.background,
         topBar = {
             LauncherTopBar(title = "开发者诊断（打靶页）", onBack = onBack)
         },
@@ -114,7 +114,7 @@ private fun BottomBar(controller: SpikeController, onPickZip: () -> Unit) {
             Text(
                 text = blockReason,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
+                color = THEME.brand
             )
         }
         val enabled = controller.canEnterGame && !controller.busy
@@ -136,7 +136,7 @@ private fun EnvCard(controller: SpikeController) {
     val versionColor = if (controller.chromiumMajor >= Const.MIN_CHROMIUM_MAJOR) {
         THEME.success
     } else {
-        MaterialTheme.colorScheme.error
+        THEME.brand
     }
     Section("设备 / WebView 环境") {
         LabeledRow("WebView 包名", controller.webViewPackageName.ifEmpty { "未知" })
@@ -153,14 +153,14 @@ private fun EnvCard(controller: SpikeController) {
 private fun ServerCard(controller: SpikeController) {
     val (text, color) = when (controller.serverState) {
         GameServer.State.RUNNING -> "运行中" to THEME.success
-        GameServer.State.FAILED -> "启动失败" to MaterialTheme.colorScheme.error
-        GameServer.State.STOPPED -> "已停止" to MaterialTheme.colorScheme.onSurfaceVariant
+        GameServer.State.FAILED -> "启动失败" to THEME.brand
+        GameServer.State.STOPPED -> "已停止" to THEME.textTertiary
     }
     Section("本地服务") {
         LabeledRow("状态", text, color)
         LabeledRow("地址", controller.gameUrl.ifEmpty { "—" })
         if (controller.serverError.isNotEmpty()) {
-            Text(controller.serverError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            Text(controller.serverError, style = MaterialTheme.typography.bodySmall, color = THEME.brand)
         }
         LabeledRow("已服务文件", "${controller.server.servedCount} 个 / ${Format.bytes(controller.server.servedBytes)}")
         LabeledRow("端口", "${Const.GAME_PORT}（固定，改端口丢存档）")
@@ -182,9 +182,9 @@ private fun DownloadCard(controller: SpikeController, onStart: (Boolean) -> Unit
     val d = controller.download
     val phaseColor = when (d.phase) {
         DownloadPhase.DONE -> THEME.success
-        DownloadPhase.FAILED, DownloadPhase.CANCELLED -> MaterialTheme.colorScheme.error
-        DownloadPhase.IDLE -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.onSurface
+        DownloadPhase.FAILED, DownloadPhase.CANCELLED -> THEME.brand
+        DownloadPhase.IDLE -> THEME.textTertiary
+        else -> THEME.textPrimary
     }
     Section("资源下载（P1）") {
         LabeledRow("状态", DownloadText.describe(d), phaseColor)
@@ -227,7 +227,7 @@ private fun DownloadCard(controller: SpikeController, onStart: (Boolean) -> Unit
             Text(
                 controller.downloadError,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
+                color = THEME.brand
             )
         }
 
@@ -264,7 +264,7 @@ private fun DownloadCard(controller: SpikeController, onStart: (Boolean) -> Unit
             "下载由前台服务承载：可以退到后台甚至从最近任务划掉，通知里有暂停/继续。" +
                 "进程被系统杀掉后分片仍在，回来点「继续下载」会带 Range 续传（服务端不支持 Range 时自动从头下）。",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = THEME.textTertiary
         )
     }
 }
@@ -285,7 +285,7 @@ private fun AssetCard(controller: SpikeController, onPickZip: () -> Unit) {
     val zip = controller.installer.localZipFile
     Section("游戏资源") {
         LabeledRow("已安装", if (controller.gameReady) "是" else "否",
-            if (controller.gameReady) THEME.success else MaterialTheme.colorScheme.error)
+            if (controller.gameReady) THEME.success else THEME.brand)
         LabeledRow("沙箱 game.zip", if (zip.isFile) Format.bytes(zip.length()) else "无")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
@@ -297,7 +297,7 @@ private fun AssetCard(controller: SpikeController, onPickZip: () -> Unit) {
         Text(
             "推荐：adb push game.zip ${controller.installer.rootDir.absolutePath}/ （507MB 走文件选择器会很慢）",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = THEME.textTertiary
         )
     }
 }
@@ -315,7 +315,7 @@ private fun PatchCard(controller: SpikeController) {
                 Text(
                     "强制 2D canvas 走 CPU 后备，消除 Phaser 创建约 2 万个 Text 时的 GPU 读回开销",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = THEME.textTertiary
                 )
             }
             Switch(checked = controller.patchCanvas, onCheckedChange = { controller.toggleCanvasPatch(it) })
@@ -323,7 +323,7 @@ private fun PatchCard(controller: SpikeController) {
         Text(
             "切换后需重新进入游戏（index.html 每次都会重新注入）",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = THEME.textTertiary
         )
     }
 }
@@ -341,17 +341,17 @@ private fun TimingCard(controller: SpikeController) {
                 "ready" -> "Game ready ✅"
                 else -> mark.key
             }
-            LabeledRow(label, formatMs(mark.ms), if (mark.key == "ready") THEME.success else MaterialTheme.colorScheme.onSurface)
+            LabeledRow(label, formatMs(mark.ms), if (mark.key == "ready") THEME.success else THEME.textPrimary)
         }
         LabeledRow("getImageData 次数", controller.getImageDataCount.toString())
         LabeledRow("canvas 数量", controller.canvasCount.toString())
         if (controller.fatalPageError.isNotEmpty()) {
-            Text(controller.fatalPageError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            Text(controller.fatalPageError, style = MaterialTheme.typography.bodySmall, color = THEME.brand)
         }
         Text(
             "判据：不开补丁 getImageData 约 2 万次且 ready 需数十秒；开补丁后两者都应显著下降。",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = THEME.textTertiary
         )
     }
 }
@@ -367,7 +367,7 @@ private fun LogCard(controller: SpikeController) {
                 line,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = THEME.textTertiary
             )
         }
     }
@@ -377,23 +377,23 @@ private fun LogCard(controller: SpikeController) {
 
 @Composable
 private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(colors = CardDefaults.cardColors(containerColor = THEME.surface)) {
         Column(
             Modifier
                 .fillMaxWidth()
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text(title, style = MaterialTheme.typography.titleSmall, color = THEME.brand)
             content()
         }
     }
 }
 
 @Composable
-private fun LabeledRow(label: String, value: String, valueColor: Color = MaterialTheme.colorScheme.onSurface) {
+private fun LabeledRow(label: String, value: String, valueColor: Color = THEME.textPrimary) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = THEME.textTertiary)
         Text(value, style = MaterialTheme.typography.bodySmall, color = valueColor)
     }
 }

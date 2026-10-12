@@ -68,6 +68,7 @@ const P = {
   ktSharedUi: 'android/app/src/main/java/com/lichtcui/pokelauncher/core/SharedUi.kt',
   etsTheme: 'entry/src/main/ets/common/Theme.ets',
   ktTheme: 'android/app/src/main/java/com/lichtcui/pokelauncher/ui/Theme.kt',
+  ktUiRoot: 'android/app/src/main/java/com/lichtcui/pokelauncher/ui/RootScreen.kt',
   etsSettings: 'entry/src/main/ets/pages/Settings.ets',
   etsIndex: 'entry/src/main/ets/pages/Index.ets',
   etsCheatFormat: 'entry/src/main/ets/common/CheatFormat.ets',
@@ -1059,6 +1060,76 @@ function checkThemeUsage(theme) {
     }
   }
   checkHarmonyTextColor(etsFiles.filter((f) => !generated.has(f)));
+  checkAndroidColorRoles(ktFiles.filter((f) => !generated.has(f)));
+}
+
+/**
+ * 安卓侧的对应护栏（鸿蒙那条只管 `.fontColor`，管不到 Kotlin）：
+ *
+ * 1. **UI 源码里不许出现 `MaterialTheme.colorScheme.*`**：显式传色一律走 `THEME.*`。
+ *    `lightColorScheme(...)` 的映射（`Theme.kt`）只用来稳住**组件内部**的默认色，
+ *    业务代码再引用角色名 = 又出现第二套语义（真机实测踩过两个坑：
+ *    ① 首页大标题没包 `Surface` 时 `Text` 默认渲染成纯黑 `#000000`，而鸿蒙是 `#333333`；
+ *    ② 次级文字一把梭 `onSurfaceVariant`（=`textTertiary` `#999999`），鸿蒙按语义用
+ *    `textSecondary` `#888888` / `textMuted` `#666666` / `textBody` `#555555`，一屏下来差好几档）。
+ * 2. **根组件必须用 `Surface(color = THEME.…)` 钉住内容色**：Compose 里 `Text`
+ *    不写 `color` 取 `LocalContentColor`，没有外层容器时它是 `Color.Black`；
+ *    钉成 `background` 后 = `onBackground` = `textPrimary`，与鸿蒙的默认字色对齐。
+ * 3. **弹窗按钮槽位必须钉色**：不钉时 `TextButton` 取 Material3 默认 `primary` = `brand`，
+ *    次要按钮（取消/稍后）会变品牌红（鸿蒙 `promptAction.showDialog` 那边是 `textMuted`）。
+ * 4. **根组件必须调 `ApplyPageStatusBar`**：游戏页的状态栏留白也要是游戏底色 ——
+ *    鸿蒙对应物是 `GamePage.onPageShow()` 里的 `setWindowBackground(GAME_BG_COLOR)`。
+ */
+function checkAndroidColorRoles(files) {
+  for (const file of files) {
+    const text = read(file);
+    if (/MaterialTheme\s*\.\s*colorScheme\s*\./.test(text)) {
+      const line = text.split('\n').findIndex((l) => /MaterialTheme\s*\.\s*colorScheme\s*\./.test(l)) + 1;
+      fail(
+        `视觉令牌检查：${file}:${line} 用了 \`MaterialTheme.colorScheme.*\`（直接用 Material3 角色名 = 第二套语义，
+    与鸿蒙的 THEME.* 会静默分叉）。改用 shared/theme.json 里的语义令牌。`
+      );
+    }
+  }
+  const root = P.ktUiRoot;
+  if (!/Surface\(\s*color = THEME\./.test(read(root))) {
+    fail(
+      `视觉令牌检查：${root} 的根组件没有 \`Surface(color = THEME.*)\` —— Compose 里没写 color 的 Text\n    会落到 LocalContentColor 的兜底值（纯黑 #000000），首页标题会与鸿蒙的 #333333 不一致。`
+    );
+  }
+  // 3. **弹窗按钮必须钉色**：`AlertDialog` 的 confirm/dismiss 里不写色时，`TextButton` 走
+  //    Material3 默认 `contentColor = colorScheme.primary`（= `brand` `#DA3838`）——于是「取消/稍后」
+  //    也变成品牌红（真机实测：「重载/退出」这种按钮在深色蒙层上就是红的）。
+  //    鸿蒙那两份弹窗（删除本地数据 / 开启参数调整）都钉了 `textMuted`，两端的弹窗语气才一致。
+  for (const file of files) {
+    const code = blankNonCode(read(file));
+    for (const m of code.matchAll(/AlertDialog\s*\(/g)) {
+      const open = m.index + m[0].length - 1;
+      const close = matchParen(code, open);
+      if (close < 0) continue;
+      for (const slot of ['confirmButton', 'dismissButton']) {
+        // 可能是 `dismissButton = if (…) { … } else { null }`，所以只找 `slot =` 再找花括号
+        const at = code.indexOf(`${slot} =`, open);
+        if (at < 0 || at > close) continue;
+        const braceOpen = code.indexOf('{', at);
+        if (braceOpen < 0 || braceOpen > close) continue;
+        const braceClose = matchBrace(code, braceOpen);
+        const body = code.slice(braceOpen, (braceClose < 0 ? close : braceClose) + 1);
+        if (/THEME\./.test(body)) continue;
+        const line = code.slice(0, braceOpen).split('\n').length;
+        fail(
+          `视觉令牌检查：${file}:${line} 弹窗的 \`${slot}\` 没钉色：\`TextButton\` 默认取 Material3 的\n    \`contentColor = colorScheme.primary\`（= \`brand\` \`#DA3838\`），「取消/稍后」会变成品牌红（鸿蒙是 \`textMuted\`）。\n    用 \`colors = ButtonDefaults.textButtonColors(contentColor = THEME.*)\` 钉住。`
+        );
+      }
+    }
+  }
+  // 4. 游戏页的状态栏留白也要是游戏底色（鸿蒙那边是 `setWindowBackground(GAME_BG_COLOR)`）。
+  //    真机像素对账实测：不设时顶带 `#ffffff`、底带 `#484050`，一条白带横在游戏上方。
+  if (!/ApplyPageStatusBar\s*\(\s*gamePageActive\s*=/.test(read(root))) {
+    fail(
+      `视觉令牌检查：${root} 没有调 \`ApplyPageStatusBar(gamePageActive = …)\` —— 游戏页的状态栏留白\n    会退回窗口底色（鸿蒙那边 GamePage.onPageShow() 会 setWindowBackground(GAME_BG_COLOR)），真机\n    顶带会是白、底带才是 GAME_BG_COLOR，一眼就能看出两端不是一个观感。`
+    );
+  }
 }
 
 /** 跳过字符串字面量，返回 `start` 处引号配对的收尾下标（未闭合时返回 length） */
@@ -1089,6 +1160,28 @@ function matchParen(code, open) {
     } else if (ch === '(') {
       depth += 1;
     } else if (ch === ')') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+/** 与 `matchParen` 同理，只是配的是花括号（弹窗按钮槽位那种 `{ … }`） */
+function matchBrace(code, open) {
+  let depth = 0;
+  for (let i = open; i < code.length; i += 1) {
+    const ch = code[i];
+    if (ch === "'" || ch === '"' || ch === '`') {
+      i = skipString(code, i);
+    } else if (ch === '/' && code[i + 1] === '/') {
+      while (i < code.length && code[i] !== '\n') i += 1;
+    } else if (ch === '/' && code[i + 1] === '*') {
+      const end = code.indexOf('*/', i + 2);
+      i = end < 0 ? code.length : end + 1;
+    } else if (ch === '{') {
+      depth += 1;
+    } else if (ch === '}') {
       depth -= 1;
       if (depth === 0) return i;
     }
@@ -1171,9 +1264,11 @@ function textSitesMissingFontColor(text) {
  * 首页三个大标题（未安装 / 下载流程 / 就绪）+ 设置 / 参数调整 / 法律三个二级页大标题
  * 都踩过这个坑，所以钉死：写色或写进 theme.json，别的路不给。
  *
- * 只管鸿蒙：安卓 `Text` 不写 `color` 时走 `colorScheme.onSurface`（已映射到 textPrimary），
- * 是**被令牌固定住**的默认值；真正的坑在「组件自己给内容色」的槽位（如 TopAppBar 的
- * `navigationIconContentColor` 默认 onSurfaceVariant），那条在代码里显式指定，没法靠这条护栏兜。
+ * 只管鸿蒙：安卓 `Text` 不写 `color` 时取 `LocalContentColor` —— 只要根组件套了
+ * `Surface(THEME.background)` 它就是 `onBackground` = `textPrimary`，**被令牌固定住**了；
+ * 真正会飘的是那些「组件自己给内容色」的槽位（如 TopAppBar 的 `navigationIconContentColor`
+ * 默认 `onSurfaceVariant`）与直接写 `MaterialTheme.colorScheme.*` 的地方，
+ * 两者都由 `checkAndroidColorRoles` 兜底（见下）。
  */
 function checkHarmonyTextColor(files) {
   for (const file of files) {
