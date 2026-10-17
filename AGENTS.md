@@ -16,7 +16,9 @@
 | 发布前产物独立校验（`hap-sign-tool` / SHA-256 / 冒烟） | `harmonyos-release-check` |
 | ArkTS/ArkUI/NDK API 查询、DevEco Studio / 模拟器、`hdc`/`uitest`/`aa`/`bm`/`hilog`/`hidumper`、ArkWeb DevTools | `harmony-next` |
 
-> 这些是**本机全局安装**的 skill（由 triage 按需路由）。换机器 / CI / 别人 clone 时未必存在，此时按通用 HarmonyOS 流程自行处理。
+> 这些 skill 已随仓库放在 [`.agents/skills/`](./.agents/skills/)（Codex 与 pi 都会自动发现；每个约 50–100 tokens/轮的 name+description 成本）。
+> 项目专属的 `harmony-device-run` 由根目录 `.harmony-skill.env` 渲染；改构建 / 安装 / 日志命令后跑
+> `~/Documents/skills.harmony/setup-codex.sh --force .`。换机器 / CI 下缺少 `.agents/skills/` 时按通用 HarmonyOS 流程自行处理。
 
 - 产物：`entry/build/default/outputs/default/entry-default-signed.hap`
 - App 名 **PokeRogue**（launcher label / `EntryAbility_label`；描述里写明“离线鸿蒙版”），bundle 仍为 `com.lichtcui.pokelauncher`（改 bundle 会换沙箱并丢存档）
