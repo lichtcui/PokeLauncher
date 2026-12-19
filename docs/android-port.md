@@ -198,7 +198,7 @@ android/                                   Gradle 8.14.3 / AGP 8.11.0 / Kotlin 2
 | 视觉令牌：逐元素语义对账（第二轮） | ✅ 真机截图逐像素采样后发现「色值同为亮色」不等于「同一套语义」，于是把安卓 UI 里 95 处 `MaterialTheme.colorScheme.*` 全部换成 `THEME.*` 并逐元素定令牌：次级文字 `textSecondary` `#888888`（副标题 / 版本行 / 直链提示 / 「请勿关闭应用」/ 说明行 / changelog）、弱提示 `textMuted` `#666666`（分段控件未选中 / 弹窗「取消」/ 滑块参数名）、正文 `textBody` `#555555`（法律页）、页脚 `textFaint` `#BBBBBB`、分组标题 `textTitle` `#1A1A1A`、直链用 `link` `#3A6FD8`。两处会「一眼看出是两个 App」的根因：① 首页标题 `#000000` —— Compose 的 `Text` 不写 `color` 取 `LocalContentColor`，兜底是纯黑（**不是** Material3 的 `onSurface`），修法是根组件包 `Surface(THEME.background)`；② 次级文字一把梭 `onSurfaceVariant`（`#999999`）把四档灰压成一档。新增护栏 `checkAndroidColorRoles`（禁 `colorScheme.*` + 要求根 `Surface`），两条规则都已反向测过（改回即报行号）。 |
 | 首页四态 / 精灵球阶段 | ✅ 纯逻辑已由单测覆盖（`HomeStateTest` 13：四态判定、PAUSED 仍算流程中、安装中优先于暂停、文案逐字对齐鸿蒙、动画常量同值） |
 | 游戏页浮层 / 返回按钮 / 静音 | ✅ 纯逻辑已由单测覆盖（`GameStateTest` 9：**错误浮层优先于加载浮层**、`loadErrorText` 前缀、存档回填提示只在 count>0 时出、`BACK_FADE_MS=3000` / `0.2f` 与鸿蒙同值、兜底脚本读 `window.__pkGame.sound.mute` 且不含 `$`） |
-| release 包中文常量存活（P3 首页） | ✅ 字节搜索 dex：`正在检查本地资源…` / `PokeRogue 离线资源未安装` / `本应用是 PokeRogue 的离线安卓版，安装资源后即可断网游玩` / `需要存储` / `可用空间` / `· 需要开启通知权限` / `继续下载` / `换源重试（丢弃已下载的分片）` / `下载太慢？复制下方直链自行下载资源包，再用「上传资源」导入` / `上传资源` / `直链已复制` / `取消下载` / `确定取消下载吗？已下载的` / `将全部丢失。` / `请勿关闭应用` / `正在解压 PokeRogue 资源…` / `PokeRogue 资源准备就绪` / `离线资源已就绪` / `开始运行` / `开发者诊断（打靶页）` 全部在（48/48） |
+| release 包中文常量存活（P3 首页） | ✅ 字节搜索 dex：`正在检查本地资源…` / `PokeRogue 离线资源未安装` / `本应用是 PokeRogue 的离线安卓版，安装资源后即可断网游玩` / `需要存储` / `可用空间` / `· 需要开启通知权限` / `继续下载` / `换源重试（丢弃已下载的分片）` / `下载太慢？复制下方直链自行下载资源包，再用「上传资源」导入` / `上传资源` / `直链已复制` / `取消下载` / `确定取消下载吗？已下载的` / `将全部丢失。` / `请勿关闭应用` / `正在解压 PokeRogue 资源…` / `PokeRogue 资源准备就绪` / `离线资源已就绪` / `开始运行`（`开发者诊断（打靶页）` 等开发者入口现已改为仅 debug 包显示）全部在（48/48） |
 | release 包中文常量存活（P3 游戏页） | ✅ 字节搜索 dex：`返回` / `正在载入游戏…` / `游戏加载失败` / `加载出错: ` / `重试` / `本地资源服务可能没起来` / `检测到本地存档缺失，已从快照恢复` / `项数据` / `页面有报错` / 指标面板 `canvas 补丁` / `DOM 载入` 全部在；静音兜底脚本的 `__pkGame` / `sound.mute` 也在 |
 | 存档导出（P4）纯逻辑 + JS | ✅ `DownloadBridgeTest` 14 条：文件名清洗（路径分隔符 / `..` / 前导点 / 超长 / 控制字符 / 中文）、`Content-Disposition` 解析（含 `filename*=`）、成功/失败文案、同名文件 `(1)` 后缀、**注入脚本与兜底脚本都不含 `$`**、桥方法名与脚本互相对齐 |
 | release 包存档导出常量存活（P4） | ✅ 字节搜索 dex：`已导出 ` / `导出失败` / `saveDownload` ×5 / `__pkDlInstalled` / `PKDL` ×15 / `URL.createObjectURL` / `XMLHttpRequest` / `data.prsv` 全部在（`proguard-rules.pro` 新增 `-keep class ...web.DownloadBridge`） |
@@ -234,7 +234,7 @@ adb push game.zip /sdcard/Android/data/com.lichtcui.pokelauncher/files/game.zip
 adb logcat -s PokeLauncher          # 全部日志统一 tag
 ```
 
-打靶页流程（入口：首页右上角「诊断」；或 设置页 → 关于 → 「开发者诊断（打靶页）」）：`安装本地 game.zip` → 等「已安装 = 是」 → `进入游戏` → 读悬浮面板计时 → `退出` → 关掉 canvas 补丁开关 → `重载`（**会重建 WebView**，复现真正的冷启动）→ 再读一次 → 两次数据对比。
+打靶页流程（仅 debug 包：入口：首页右上角「诊断」；或 设置页 → 关于 → 「开发者诊断（打靶页）」）：`安装本地 game.zip` → 等「已安装 = 是」 → `进入游戏` → 读悬浮面板计时 → `退出` → 关掉 canvas 补丁开关 → `重载`（**会重建 WebView**，复现真正的冷启动）→ 再读一次 → 两次数据对比。
 
 **P1 下载链路（打靶页「资源下载（P1）」卡片）**
 
@@ -269,18 +269,18 @@ adb logcat -s PokeLauncher          # 全部日志统一 tag
 - 优先级刻意是 **`initializing` → `inFlow` → `gameReady`**：更新资源时旧包还在（`gameReady=true`），必须显示下载流程而不是就绪页；反之冷启动读盘未完成时不能闪一下「未安装」。
 - **PAUSED 算「流程中」**（`DownloadStatus.isActive` 不含它）：否则用户一暂停就被弹回未安装页，再也点不到「继续」。
 - 状态数据全部来自 `SpikeController`（`initializing` / `installing` / `download` / `gameReady` / `installedVersion` / `availableBytes` / `pendingDownload` / `pendingUpdate`），页面本身不持有业务状态。
-- 设置入口（`⚙`）只在 `READY` 显示（对齐鸿蒙：那里也只在就绪态给齿轮）；**「诊断」按钮常驻右上角**（见 §4.3.5-2）。
+- 设置入口（`⚙`）只在 `READY` 显示（对齐鸿蒙：那里也只在就绪态给齿轮）；**「诊断」按钮 debug 包常驻右上角**（见 §4.3.5-2）。
 - 设置页里的「更新到新版本」会置 `pendingUpdate` 标记，由首页消费后自动发起下载（见 §4.3.4-3）。
 
 **P3 参数调整页（设置页 → 「参数调整」行进入）**
 
 顶部总开关 → 两个分组（倍率修改 / 其他）→ 每条一个开关；声明了 `param` 的条目多一个滑块（拖动实时改内存、松手才落盘）。打开总开关前有账号风险确认弹窗（文案与鸿蒙版逐字一致，从鸿蒙的设置页搬到了本页）。改动需**重载游戏页**才生效（`__CHEAT_PARAMS__` 是页面加载时烘进脚本的，与鸿蒙口径一致）。页面完全由 `CHEATS` 驱动，**新增条目不需改 UI**。
 
-**P3 设置页 / 法律页（首页右上角 `⚙` 进入；打靶页也能从设置页的「开发者诊断（打靶页）」进入）**
+**P3 设置页 / 法律页（首页右上角 `⚙` 进入；debug 包打靶页也能从设置页的「开发者诊断（打靶页）」进入）**
 
 - 运行设置：屏幕方向三段（竖屏 / 横屏 / 跟随系统，只影响游戏页）；「参数调整」入口行（显示已开启/已关闭，**开关本体在参数调整页**）。
 - 数据管理：`应用更新`（点一下强制检查；没有 `androidVersionCode` 时显示「安卓版暂未发布」，有更新时多出一行「去更新」+ 更新说明，点是**应用内下载 APK**，见下面的 P4 小节）；`离线资源更新`（对比本地资源版本，发现新版时多出一行「更新到新版本」→ 返回首页自动开始下载）；`删除本地数据`（确认弹窗 → 异步删除 → Toast + 返回首页）。
-- 关于：应用版本（`BuildConfig`）/ 资源版本 / 资源来源 / 作者 / GitHub（浏览器打开）/ 法律与免责声明（进入法律页，10 个章节）/ **开发者诊断（打靶页）**（调试与发布包都常驻：真机判据要在「还没装资源」时就能跑）。
+- 关于：应用版本（`BuildConfig`）/ 资源版本 / 资源来源 / 作者 / GitHub（浏览器打开）/ 法律与免责声明（进入法律页，10 个章节）/ **开发者诊断（打靶页，仅 debug 包可见）**。
 
 **P3 游戏页（首页「开始运行」进入）**
 
@@ -297,7 +297,7 @@ adb logcat -s PokeLauncher          # 全部日志统一 tag
 
 - **浮层判定顺序是「错误 > 加载中」**（`gameOverlayOf`）：加载失败时 `pageLoaded` 永远是 false，顺序反了用户只会看到「正在载入…」。
 - 返回按钮放**左上角**（鸿蒙在右上角）：右上角被打靶指标面板占着，两个叠一起会互相吃点击；错误浮层也因此从右上角改成居中卡片。见 §4.3.6。
-- 打靶指标面板（`canvas 补丁` / `DOM 载入` / 计时点 / `gid` / 重载 / 退出）**仍是打靶期产物，发布前必须挪到 debug 开关后面**（见 §4.3.6-8）。
+- 打靶指标面板（`canvas 补丁` / `DOM 载入` / 计时点 / `gid` / 重载 / 退出）**已收进 `BuildConfig.DEBUG`（release 不渲染）**；首页「诊断」与设置页开发者入口同样 debug-only。
 
 **P4 应用内自更新（设置页 → 应用更新 / 首页「发现新版本」弹窗）**
 
@@ -401,7 +401,7 @@ adb logcat -s PokeLauncher          # 全部日志统一 tag
 > P3 第三块：**首页四态 + 下载流 + 精灵球动画**（对应鸿蒙 `pages/Index.ets` + `components/LauncherViews.ets` + `components/PokeballLoader.ets`）。
 
 1. **四态 / 阶段 / 文案先抽成纯函数**（`ui/HomeState.kt`）：本机没有模拟器也没有真机，Compose 组件跑不起来，判定逻辑如果写在 `@Composable` 里就等于零验证。抽成 `homeStateOf` / `inFlowOf` / `prepPhaseOf` / `flowTitleOf` / `isShaking` / `hidesProgress` 后，`HomeStateTest`（13 条）能把「PAUSED 仍算流程中」「安装中优先于暂停」「更新资源时不提前显示已就绪」「文案逐字对齐鸿蒙」这些真机才会暴露的坑锁住。
-2. **两处刻意偏离鸿蒙的入口布局**：① 首页右上角**常驻**「诊断」文字按钮（鸿蒙只有就绪态给齿轮），因为 P0/P1 的真机判据必须在「刚装好、还没资源」时就能跑到；② 设置页「关于」组多一行「开发者诊断（打靶页）」，debug/release 都可见，免得真机验收时找不到入口。设置齿轮仍然只在就绪态出现。
+2. **两处刻意偏离鸿蒙的入口布局**：① 首页右上角「诊断」文字按钮（**仅 debug 包渲染**，鸿蒙只有就绪态给齿轮），因为 P0/P1 的真机判据必须在「刚装好、还没资源」时就能跑到；② 设置页多一行「开发者诊断（打靶页）」（同样仅 debug 包）。设置齿轮仍然只在就绪态出现。
 3. **主页保持深色主题**（鸿蒙首页是白底）：安卓侧参数调整/设置/法律三页已经全是 `MaterialTheme` 深色，首页单独做白底会出现「进设置像换了个 App」。一致性优先，这条是真机评审时要重新确认的取舍。
 4. **没有 `appHidden` 参数**（鸿蒙 `PokeballLoader` 有）：鸿蒙那边是为了让 60fps 动画在后台别烧 CPU；安卓侧动画是 450ms 一次的低频状态变化（`animateFloatAsState`），后台时 Compose 本来就不驱动帧，多一个参数只会多一条没人验证的分支。
 5. **没有移植 `SHRINK_MS`**：那是鸿蒙「下载完成 → 收缩」那一拍的时长，安卓的 `DownloadService` 直接走 `PROBING → DOWNLOADING → EXTRACTING → DONE`，没有中间停留态，只有 `BURST_MS = 900`（解压完成后停一下让「PokeRogue 资源准备就绪」被看见）。同理 `PrepPhase` 只有 5 个值，**没有 `DOWNLOADED`**。
@@ -424,7 +424,7 @@ adb logcat -s PokeLauncher          # 全部日志统一 tag
 5. **静音双路径**：`WebViewFeature.MUTE_AUDIO` 可用就用 `WebViewCompat.setAudioMuted`（与鸿蒙 `controller.setAudioMuted` 同语义），不可用则注入 `window.__pkGame.sound.mute`（引导脚本已经把 Game 实例挂在那里）。Destroy 前也先静音一次（安卓上有「destroy 后音频还在响」的机型）。
 6. **浮层判定做成纯函数**（`ui/GameState.kt` 的 `gameOverlayOf`，`GameStateTest` 9 条）：本机没有模拟器，写进 `@Composable` 就等于零验证。最要命的一条是**错误优先于加载中**——加载失败时 `pageLoaded` 永远是 false，顺序反了用户就只看到「正在载入…」。返回按钮的 `3000ms` / `0.2f` 也一并定了常量。
 7. **存档回填提示用自增序号而不是条数**：`SpikeController.saveRestoredSeq` 每回填一次加一，游戏页 `LaunchedEffect(seq)` 弹一次 toast。用条数的话，两次回填条数恰好一样时状态值不变，第二次提示就不会弹。桥回调在 JS 线程，写状态前先切主线程。
-8. **打靶指标面板本块保留原样，但必须在发布前挪到 debug 开关后面**：P0–P3 每条真机判据都要在截图里同时拍到游戏画面与计时，所以现在不能关；线上包带着它既丑又泄露实现细节。P5 清单里记一条。
+8. **打靶指标面板已挪到 `BuildConfig.DEBUG` 后面**：P0–P3 真机判据用 debug 包仍完整可见；release 包既不再显示打靶数据，也避免泄露实现细节。返回按钮位置暂保持左上角，后续可统一回右上角。
 9. **方向本块没写新代码**：§4.3.4-5 的 `ApplyPageOrientation(gamePageActive = controller.showGame)` 已经盖住游戏页，本块只确认它挂在了根组件（而不是 `MainActivity`）。切后台静音也走的是 Activity 生命周期（`LocalLifecycleOwner`），不另开一套。
 10. **两项鸿蒙游戏页能力本块不做**：① `mediaOptions.audioSessionType`（鸿蒙把 Web 音频映射到 GAME 流，避免被其它音频压低）→ 安卓没有对应 API，只能靠第 5 条的两条路径；② `WebDownloadDelegate`（游戏内导出存档/下载文件）→ 当时判给 P4，**已在 §4.3.7 落地**。
 
@@ -703,7 +703,7 @@ P3 首页新增：
 25. **四态不能只看 `gameReady`**：更新资源包时旧包还在（`gameReady=true`），只看它就永远进不了下载页；要把「流程中」排在前面。同理 `DownloadPhase.PAUSED` **不属于** `isActive`，漏算的后果是用户一暂停就被弹回未安装页、再也点不到「继续」。
 26. **`installing` 不能从 `busy` 反推**：本地导入与「删除本地数据」共用 `busy`，反推的结果是删数据时首页闪一下「正在解压」。新增独立状态。
 27. **`pendingUpdate` 只能有一处消费**：`LaunchedEffect(controller.pendingUpdate)` 必须待在首页（申请通知权限的 launcher 在那里），打靶页里那段已删——两处都留着会双开下载 / 双弹权限框。
-28. **首页「诊断」入口刻意常驻**（鸿蒙只在就绪态给齿轮）：P0/P1 的真机判据必须在「刚装好、还没资源」时就能跑到；这是有意偏离，别为了「还原鸿蒙」把它藏回就绪态。
+28. **首页「诊断」入口仅 debug 包渲染**（鸿蒙只在就绪态给齿轮）：P0/P1 的真机判据必须在「刚装好、还没资源」时就能跑到；release 包不显示诊断入口与打靶面板。
 29. **`installer.recover()` 不能放进「刷新状态」这类热路径**：它会删掉/接管 `stagingDir`，而下载服务可能正拿着同一个目录解压——用户点一下「刷新」就会把解压踩成半成品。恢复只在启动时跑一次（`SpikeController.init`，与鸿蒙同口径）。
 30. **`initializing = false` 要等首帧状态全部落定**：已安装资源的用户否则会先闪一下「未安装 / 可用空间缺失」（首帧状态是异步从磁盘读的）。
 

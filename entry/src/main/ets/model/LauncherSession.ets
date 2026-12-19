@@ -12,7 +12,7 @@ import { formatBytes, formatSpeed, formatDuration, formatErrorDetail } from '../
 import { PrepPhase, SHRINK_MS, BURST_MS } from '../components/PokeballLoader';
 import { hostOf, kindOf } from '../common/DownloadUrls';
 import { TEXT_ETA_PREFIX, TEXT_PROBING_TITLE, TEXT_CONNECTING, TEXT_DOWNLOAD_TITLE,
-  TEXT_EXTRACT_TITLE, TEXT_READY_TITLE, TEXT_PAUSED } from '../common/SharedUi';
+  TEXT_EXTRACT_TITLE, TEXT_READY_TITLE, TEXT_PAUSED, textStorageLow } from '../common/SharedUi';
 
 const DOMAIN: number = 0x0000;
 const TAG: string = 'Launcher';
@@ -69,6 +69,8 @@ export class LauncherSession {
   private lastUiAt: number = 0;
   private adoptDone: boolean = false;
   private phaseTimer: number = -1;
+  /** 存储预检中的防重入：避免连点开始下载/导入发起两次 */
+  private prechecking: boolean = false;
 
   /** 最近一次发出的进度，暂停时据此保留进度条数值 */
   private lastProgress: ProgressView = new ProgressView();
@@ -134,10 +136,58 @@ export class LauncherSession {
   // ─────────────────────────── 下载 ───────────────────────────
 
   startDownload(): void {
+    this.cb.setError('');
+    this.precheckStorageThen(() => {
+      this.beginDownload();
+    });
+  }
+
+  /** 每次下载/更新前重新查一次可用空间；不足时不发起下载，直接提示并回到对应页面态 */
+  private precheckStorageThen(action: () => void): void {
+    if (this.prechecking) {
+      return;
+    }
+    this.prechecking = true;
+    const runAction = (): void => {
+      try {
+        action();
+      } catch (err) {
+        hilog.error(DOMAIN, TAG, 'start after storage precheck failed: %{public}s', JSON.stringify(err));
+      }
+    };
+    statfs.getFreeSize(this.ctx.filesDir).then((free: number) => {
+      try {
+        this.prechecking = false;
+        const need: number = this.requiredStorage();
+        if (free < need) {
+          const freeText: string = formatBytes(free);
+          this.cb.setStorage(true, freeText);
+          this.cb.setError(textStorageLow(formatBytes(need), freeText));
+          this.clearPhaseTimer();
+          this.setPrepPhase(PrepPhase.IDLE);
+          if (this.repo.hasGameFiles()) {
+            this.setStage(LauncherStage.Ready);
+          } else {
+            this.enterNotDownloaded();
+          }
+          return;
+        }
+        this.cb.setStorage(false, formatBytes(free));
+        runAction();
+      } catch (err) {
+        hilog.error(DOMAIN, TAG, 'storage precheck callback failed: %{public}s', JSON.stringify(err));
+      }
+    }).catch((err: BusinessError) => {
+      this.prechecking = false;
+      hilog.warn(DOMAIN, TAG, 'storage precheck failed: %{public}s', JSON.stringify(err));
+      runAction();
+    });
+  }
+
+  private beginDownload(): void {
     this.clearPhaseTimer();
     this.setStage(LauncherStage.Downloading);
     this.setPrepPhase(PrepPhase.PROBING);
-    this.cb.setError('');
     this.paused = false;
     this.cb.setPaused(false);
     this.resetSpeed();
@@ -334,8 +384,14 @@ export class LauncherSession {
 
   /** 导入本地资源包：复用解压/原子切换流程，进度界面与自动下载一致 */
   installFromZip(uri: string): void {
-    this.clearPhaseTimer();
     this.cb.setError('');
+    this.precheckStorageThen(() => {
+      this.beginInstallFromZip(uri);
+    });
+  }
+
+  private beginInstallFromZip(uri: string): void {
+    this.clearPhaseTimer();
     this.setStage(LauncherStage.Extracting);
     this.setPrepPhase(PrepPhase.EXTRACTING);
     promptAction.showToast({ message: '正在导入资源包…' });

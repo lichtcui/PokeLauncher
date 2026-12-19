@@ -43,8 +43,8 @@ import com.lichtcui.pokelauncher.server.GameServer
 /**
  * 开发者诊断页（P0/P1/P2 真机判据用的打靶页）。
  *
- * P3 起它**不再是首页**：入口在设置页 → 关于 → 开发者诊断（调试与发布包都常驻，
- * 因为真机判据要在“还没装资源”的状态下也能跑）。首页见 [HomeScreen]，
+ * P3 起它**不再是首页**：入口在 debug 包的设置页 / 首页「诊断」（release 不渲染），
+ * 用于「还没装资源」状态下也能跑真机判据。首页见 [HomeScreen]，
  * 路由与游戏页见 [PokeLauncherApp] / [GameScreen]。
  */
 @Composable

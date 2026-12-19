@@ -6,13 +6,13 @@ import android.net.Uri
 import android.util.Log
 import com.lichtcui.pokelauncher.BuildConfig
 import com.lichtcui.pokelauncher.core.Const
+import com.lichtcui.pokelauncher.core.HttpClients
 import com.lichtcui.pokelauncher.core.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 /**
  * 应用自更新检查（IO 部分）：拉 Gitee 上的 `version.json` → [parseAppUpdateManifest] →
@@ -28,13 +28,7 @@ import java.util.concurrent.TimeUnit
  */
 object AppUpdateRepository {
 
-    private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .retryOnConnectionFailure(true)
-            .build()
-    }
+    private val client: OkHttpClient by lazy { HttpClients.shared }
 
     @Volatile
     private var cachedResult: AppUpdateResult? = null

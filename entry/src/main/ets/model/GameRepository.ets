@@ -355,13 +355,19 @@ export class GameRepository {
     this.stopPolling();
     this.removePartialZip();
     const src: fs.File = fs.openSync(srcUri, fs.OpenMode.READ_ONLY);
-    const dest: fs.File = fs.openSync(this.zipPath,
-      fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
     try {
-      await fs.copyFile(src.fd, dest.fd);
+      const dest: fs.File = fs.openSync(this.zipPath,
+        fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
+      try {
+        await fs.copyFile(src.fd, dest.fd);
+      } catch (err) {
+        this.removePartialZip();
+        throw err as Error;
+      } finally {
+        fs.closeSync(dest);
+      }
     } finally {
       fs.closeSync(src);
-      fs.closeSync(dest);
     }
     hilog.info(DOMAIN, TAG, 'imported zip size=%{public}d', this.zipSize());
     await this.extract();
@@ -808,8 +814,10 @@ export class GameRepository {
       hilog.info(DOMAIN, TAG, '%{public}s', 'extract to staging complete');
     } catch (err) {
       hilog.error(DOMAIN, TAG, 'decompress/validate error: %{public}s', JSON.stringify(err));
-      // 清掉半成品，保留现有安装
+      // 清掉半成品与不可用的 zip（解压失败后换源重下才是正确路径，zip 留着只占 531MB），
+      // 保留现有安装
       this.removeDirAsync(this.stagingDir);
+      this.removePartialZip();
       throw err as Error;
     }
 

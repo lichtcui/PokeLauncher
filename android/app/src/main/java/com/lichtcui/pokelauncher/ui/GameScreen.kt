@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lichtcui.pokelauncher.BuildConfig
 import com.lichtcui.pokelauncher.core.Const
 import com.lichtcui.pokelauncher.core.SharedUi
 import com.lichtcui.pokelauncher.web.PokeWebView
@@ -70,7 +71,7 @@ private class FileChooserSlot {
  * - 加载 WebView / 存档桥 / 静音 / 方向：都在这里或 `web/PokeWebView.kt`、`ui/PageOrientation.kt`；
  * - 返回按钮的「3 秒后淡出、淡出时点一下只把它唤回」逻辑照搬（纯常量与判定在 `ui/GameState.kt`）；
  * - 右上角的**指标面板是打靶期产物**（P0–P2 判据要在截图里同时拍到游戏画面与计时），
- *   发布前必须挪到 debug 开关后面（见 `docs/android-port.md` §4.3.6）。
+ *   面板已收进 `BuildConfig.DEBUG`（见 `docs/android-port.md` §4.3.6）。
  * - 浮层判定 `gameOverlayOf` 刻意做成「错误 > 加载中」：加载失败时 `pageLoaded` 永远是 false，
  *   顺序反了用户就只看到「正在载入…」而看不到错误。
  *
@@ -175,8 +176,10 @@ internal fun GameScreen(controller: SpikeController) {
             GameOverlay.NONE -> Unit
         }
 
-        // 悬浮面板：截图时能把「游戏画面 + 计时指标」拍进同一张图
-        DevPanel(controller, Modifier.align(Alignment.TopEnd))
+        // 悬浮面板：截图时能把「游戏画面 + 计时指标」拍进同一张图（仅 debug 包显示）
+        if (BuildConfig.DEBUG) {
+            DevPanel(controller, Modifier.align(Alignment.TopEnd))
+        }
 
         Row(
             modifier = Modifier
@@ -250,7 +253,7 @@ private fun ErrorOverlay(detail: String, onRetry: () -> Unit) {
     }
 }
 
-/** 打靶指标面板（P0–P2 判据用；发布前必须挪到 debug 开关后面） */
+/** 打靶指标面板（P0–P2 判据用；仅 debug 包显示，release 不渲染） */
 @Composable
 private fun DevPanel(controller: SpikeController, modifier: Modifier = Modifier) {
     Card(

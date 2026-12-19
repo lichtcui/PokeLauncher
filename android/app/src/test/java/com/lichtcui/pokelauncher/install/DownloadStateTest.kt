@@ -77,6 +77,30 @@ class DownloadStateTest {
     }
 
     @Test
+    fun foreverRestartWhenTagChanged() {
+        val plan = ResumePolicy.decide(
+            state(1024, 10_000),
+            1024,
+            url,
+            10_000,
+            expectedTag = "release-newtag"
+        )
+        assertTrue(plan is ResumePlan.Restart)
+    }
+
+    @Test
+    fun appendWhenTagMatches() {
+        val plan = ResumePolicy.decide(
+            state(1024, 10_000),
+            1024,
+            url,
+            10_000,
+            expectedTag = "release-abc1234"
+        )
+        assertEquals(ResumePlan.Append(1024), plan)
+    }
+
+    @Test
     fun appendFromCurrentPartialSize() {
         val plan = ResumePolicy.decide(state(131_072, 10_000_000), 131_072, url, 10_000_000)
         assertEquals(ResumePlan.Append(131_072), plan)

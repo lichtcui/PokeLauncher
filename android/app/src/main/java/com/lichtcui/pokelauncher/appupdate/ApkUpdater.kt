@@ -7,6 +7,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
 import com.lichtcui.pokelauncher.core.Const
+import com.lichtcui.pokelauncher.core.HttpClients
 import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -14,7 +15,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.RandomAccessFile
-import java.util.concurrent.TimeUnit
 
 /**
  * 应用内自更新的 IO 部分（下载 APK → 校验 → 交给系统安装器）。
@@ -37,13 +37,7 @@ object ApkUpdater {
 
     private const val PART_SUFFIX = ".part"
 
-    private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .retryOnConnectionFailure(true)
-            .build()
-    }
+    private val client: OkHttpClient by lazy { HttpClients.withReadTimeout(60) }
 
     /** 更新包目录：`getExternalFilesDir(apk)`，外部存储不可用时退到内部 `filesDir/apk` */
     fun apkDir(context: Context): File =

@@ -130,8 +130,8 @@ class GameInstaller(root: File) {
     /**
      * 从任意输入流安装（SAF 选中的 zip 走这里，避免为 507MB 的包再复制一份）。
      *
-     * 注意：流式解压拿不到压缩包总大小，因此**无法做存储预检**。
-     * 调用方应在选包前先用 [availableBytes] 做一次粗判（P1 接入）。
+     * 注意：流式解压拿不到压缩包总大小，因此**无法自己做存储预检**。
+     * 调用方（[SpikeController.installFromUri]）先从 SAF 查 OpenableColumns.SIZE 做粗判，查不到时跳过。
      */
     fun installFromStream(input: InputStream, onProgress: (Int, Long) -> Unit) {
         val zipIn = ZipInputStream(input.buffered(256 * 1024))

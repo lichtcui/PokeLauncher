@@ -39,6 +39,9 @@ class SaveGuardStore(private val rootDir: File) {
     @Volatile
     private var queuedContent: String = ""
 
+    /** 单写者 drain 循环是否在运行（必须持 [lock] 读写） */
+    private var workerRunning: Boolean = false
+
     @Volatile
     var lastError: String = ""
         private set
@@ -56,19 +59,44 @@ class SaveGuardStore(private val rootDir: File) {
     }
 
     /**
-     * 提交快照（异步、去重、串行）。
+     * 提交快照（异步、去重、串行、合并中间版本）。
      * 内容与已落盘/在写内容相同则直接跳过——游戏内每 60s 会无条件触发一次 flush，
      * 没有变化时不应产生任何 IO。
-     * @return 是否真的排队了一次写入
+     * @return 是否真的接受了写入请求
      */
     fun submit(data: String): Boolean {
-        if (data.length <= 2) return false
+        if (data.length <= MIN_CONTENT) return false
         synchronized(lock) {
-            if (data == diskContent || data == queuedContent) return false
+            if (data == queuedContent) return false
+            if (!workerRunning && data == diskContent) return false
             queuedContent = data
+            if (workerRunning) return true
+            workerRunning = true
         }
-        worker.execute { writeNow(data) }
+        worker.execute { drain() }
         return true
+    }
+
+    /** 单写者循环：只写 queuedContent 的最新快照，写入期间被覆盖的中间版本直接跳过 */
+    private fun drain() {
+        try {
+            while (true) {
+                val payload = synchronized(lock) {
+                    val next = queuedContent
+                    if (next.isEmpty()) {
+                        workerRunning = false
+                        return
+                    }
+                    queuedContent = ""
+                    next
+                }
+                if (payload == diskContent) continue
+                writeNow(payload)
+            }
+        } catch (t: Throwable) {
+            synchronized(lock) { workerRunning = false }
+            throw t
+        }
     }
 
     /** 等待队列里的写入完成（单测用；生产代码不依赖它） */
@@ -82,7 +110,6 @@ class SaveGuardStore(private val rootDir: File) {
     fun diskContent(): String = diskContent
 
     private fun writeNow(payload: String) {
-        synchronized(lock) { if (queuedContent == payload) queuedContent = "" }
         try {
             if (!dir.exists()) dir.mkdirs()
             // 先把上一份滚到 .bak（rename，不复制数据）：写主文件途中被杀也能从 .bak 恢复
@@ -92,7 +119,7 @@ class SaveGuardStore(private val rootDir: File) {
             lastError = ""
         } catch (e: Exception) {
             lastError = e.message ?: e.javaClass.simpleName
-            // 写失败：允许后续 flush 重试（queuedContent 已清空）
+            // 写失败：diskContent 仍是旧值，后续 flush 会重新提交并自然重试
         }
     }
 

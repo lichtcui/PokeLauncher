@@ -73,12 +73,22 @@ class DownloadService : Service() {
         when (intent?.action) {
             ACTION_PAUSE -> {
                 Log.i(Const.TAG, "下载：收到暂停")
-                repo.pause()
+                if (job?.isActive == true) {
+                    repo.pause()
+                } else if (DownloadBus.status.value.phase != DownloadPhase.PAUSED) {
+                    // 没有活跃任务（进程重建 / 残留通知 action）时别留下一条无法结束的前台服务
+                    Log.w(Const.TAG, "下载：无活跃任务，忽略暂停并停止服务")
+                    stopForegroundAndSelf()
+                }
             }
 
             ACTION_CANCEL -> {
                 Log.i(Const.TAG, "下载：收到取消")
                 repo.cancel()
+                if (job?.isActive != true) {
+                    // 暂停态下 run() 协程已经结束，不会再回报 Cancelled；这里直接终结状态与通知
+                    finish(DownloadOutcome.Cancelled)
+                }
             }
 
             else -> begin(intent?.getBooleanExtra(EXTRA_FRESH, false) ?: false)

@@ -127,6 +127,11 @@ class GameServer(private val gameDirProvider: () -> File) {
 
     private inner class GameHttpServer : NanoHTTPD("127.0.0.1", Const.GAME_PORT) {
 
+        /** 游戏目录 canonical 根（固定路径；避免每个资源请求都 canonicalPath 一次） */
+        private val canonicalGameDir: String by lazy {
+            gameDirProvider().canonicalPath + File.separator
+        }
+
         init {
             // 默认 DefaultAsyncRunner 是「每连接一个线程」且无上限；游戏冷启动会并发拉数百个
             // 资源，这里换成有界池，避免线程数失控。
@@ -213,7 +218,7 @@ class GameServer(private val gameDirProvider: () -> File) {
             val file = File(gameDir, path)
 
             // 二次校验：resolveRequestPath 已判 `..`，这里再确认最终路径没跑出 game 目录
-            if (!file.canonicalPath.startsWith(gameDir.canonicalPath + File.separator)) {
+            if (!file.canonicalPath.startsWith(canonicalGameDir)) {
                 return text(Response.Status.FORBIDDEN, "Forbidden")
             }
             if (!file.isFile) return text(Response.Status.NOT_FOUND, "Not Found")

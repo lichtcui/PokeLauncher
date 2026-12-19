@@ -16,11 +16,11 @@
 - **本地服务 `Cache-Control` 口径两端同值**：HTML / htm / webmanifest / service-worker 不缓存，其余长缓存一年；扩展名大小写不敏感。期望值在 `shared/cases/http.json`，别各写一份。
 - **`SpikeController.installing` 是独立状态**：它和 `busy` 不是一回事（「删除本地数据」也是 busy，绝不能渲染成「正在解压」）。
 - **`pendingUpdate` 标记只能由首页消费**（安卓 `ui/HomeScreen.kt` ↔ 鸿蒙 `pages/Index.ets`；下载链只保留首页一份实现，多一处 = 双开下载，`guardrails.mjs` 检查）。通知权限 launcher 在首页；pending 标记由设置页 / controller 置起、首页消费后立刻清掉再启动下载。
-- **首页右上角常驻「诊断」按钮 + 设置页「开发者诊断（打靶页）」行**，debug / release 都可见（真机判据要在「刚装好、还没资源」时就能跑到）；设置齿轮 `⚙` 只在就绪态出现。图标一律**文字字形**，不引 `material-icons` / `Icons.*`（`guardrails.mjs` 检查）。
+- **首页右上角「诊断」按钮 + 设置页「开发者诊断（打靶页）」行只在 debug 包渲染**（`BuildConfig.DEBUG`；真机 P0/P1 判据仍可在「刚装好、还没资源」时跑），release 包不出现；设置齿轮 `⚙` 只在就绪态出现。图标一律**文字字形**，不引 `material-icons` / `Icons.*`（`guardrails.mjs` 检查）。
 - **`installer.recover()` 只在启动路径（`SpikeController.init`）调用一次**：它会删 / 接管 `stagingDir`，下载服务可能正在同目录解压；别塞进「刷新状态」热路径。首帧状态（未完成下载 / 版本 / 可用空间）一次取回，`initializing = false` 必须等状态全部落定（否则已安装用户会闪一下「未安装」）。
 - **游戏页浮层 / 返回按钮判定写在 `ui/GameState.kt` 纯函数（`gameOverlayOf`）**：顺序必须 **错误 > 加载中**（加载失败时 `pageLoaded` 永远 false，写反只看得到「正在载入游戏…」）。返回按钮 `BACK_FADE_MS = 3000` / `BACK_FADED_ALPHA = 0.2f` 与鸿蒙同值；淡出时点一下只唤回、**不退出**（两次点击才返回）。
 - **游戏页切后台只静音，不加 `WebView.onPause()`**：`onPause()` 冻住 Phaser 计时器，回前台追帧 / 卡顿（鸿蒙同样只静音）。静音优先 `WebViewCompat.setAudioMuted`，但 `WebViewFeature.isFeatureSupported(WebViewFeature.MUTE_AUDIO)` **必须写在 `if` 条件里**（写成局部变量 lint `RequiresFeature` 会失效），且必须保留 `window.__pkGame.sound.mute` 降级分支；销毁 WebView 前也先静音。以上由 `guardrails.mjs` 与 lint 检查。
-- **游戏页右上角打靶指标面板（canvas 补丁 / DOM 载入 / 计时 / 重载 / 退出）是 P0–P2 判据产物，⚠️ 发布前必须挪到 debug 开关后面**（目前 debug/release 都常驻——待办）。返回按钮因此在左上角，别为「对齐鸿蒙」搬回右上角（两个浮控件会互相吃点击）。
+- **游戏页右上角打靶指标面板（canvas 补丁 / DOM 载入 / 计时 / 重载 / 退出）仅在 debug 包渲染**（`BuildConfig.DEBUG`）。返回按钮仍按当前布局放左上角（面板藏起后与鸿蒙右上角的差异留待统一）。
 - **存档导出（游戏内「导出数据」）主路径是「在页面里拦下载」**（`preventDefault`），不是 `DownloadListener`：游戏用 `URL.createObjectURL` + `<a download>`，部分 WebView 不回调 `onDownloadStart`（症状：点了没反应、无日志）。`DownloadListener` 只作 `blob:` 兜底（`web/DownloadBridge.kt`），两条路径不能双发。
 - **导出落盘零权限且文件名 / URL 均不可信**：API 29+ 写 `MediaStore.Downloads`（`IS_PENDING` 两阶段、失败删半成品，分支标 `@RequiresApi(Q)` 否则 lint `NewApi` error）；API 26–28 写 `getExternalFilesDir(DIRECTORY_DOWNLOADS)`；**不申请 `WRITE_EXTERNAL_STORAGE` / `MANAGE_EXTERNAL_STORAGE`**。页面传来的名字过 `DownloadBridge.safeFileName`，拼进 JS 字符串过 `jsStringLiteral`，别信 `download` 属性。
 - **Auto Backup 是 include 白名单**（`res/xml/backup_rules.xml` + `data_extraction_rules.xml`）：只备 `sharedpref` + `file/saves`；**不加 `<exclude domain="external">`**（有 include 后其余本来就不备，lint 报 `is not in an included path`）。目录名与 XML include / provider paths 已由 `--check` 对账；这里错一次 = 整个备份失败捎带存档一起丢（游戏包 1.5GB vs 配额 25MB）。

@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.lichtcui.pokelauncher.BuildConfig
 import com.lichtcui.pokelauncher.appupdate.ApkUpdateAction
 import com.lichtcui.pokelauncher.appupdate.ApkUpdatePhase
 import com.lichtcui.pokelauncher.appupdate.AppUpdateRepository
@@ -81,8 +82,8 @@ import kotlinx.coroutines.delay
  *
  * 两处与鸿蒙版**有意**的差异（详见 `docs/android-port.md` §4.3.5）：
  * 1. 沿用本项目的深色主题（鸿蒙首页是白底），与其他安卓页面一致；
- * 2. 右上角除就绪态才出现的「设置」齿轮外，**常驻一个「诊断」入口**——安卓的 P0/P1 真机判据
- *    要在「没装资源」的状态下跑，鸿蒙版没有对应页面，只能这样留口子。
+ * 2. 右上角除就绪态才出现的「设置」齿轮外，**debug 包常驻一个「诊断」入口**——安卓的 P0/P1 真机判据
+ *    要在「没装资源」的状态下跑，鸿蒙版没有对应页面，只能这样留口子（release 由 BuildConfig.DEBUG 隐藏）。
  */
 @Composable
 fun HomeScreen(
@@ -108,11 +109,12 @@ fun HomeScreen(
         controller.startDownload(fresh)
     }
 
-    // 设置页「更新到新版本」的待办标记：取走并立刻发起下载
+    // 设置页「更新到新版本」的待办标记：取走并立刻发起下载。
+    // 更新时必须 fresh=true：旧版本残留分片不能当新版本的续传基础。
     LaunchedEffect(controller.pendingUpdate) {
         if (controller.pendingUpdate) {
             controller.consumePendingUpdate()
-            startDownload(false)
+            startDownload(true)
         }
     }
 
@@ -153,7 +155,7 @@ fun HomeScreen(
             .fillMaxSize()
             .background(THEME.background)
     ) {
-        // 右上角：诊断入口常驻；设置入口仅就绪态（与鸿蒙版一致）
+        // 右上角：诊断入口仅 debug 包；设置入口仅就绪态（与鸿蒙版一致）
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -161,8 +163,10 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onOpenDiagnostics) {
-                Text("诊断", fontSize = 13.sp, color = THEME.textTertiary)
+            if (BuildConfig.DEBUG) {
+                TextButton(onClick = onOpenDiagnostics) {
+                    Text("诊断", fontSize = 13.sp, color = THEME.textTertiary)
+                }
             }
             if (state == HomeState.READY) {
                 Box(

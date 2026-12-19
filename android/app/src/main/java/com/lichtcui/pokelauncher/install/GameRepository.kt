@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.lichtcui.pokelauncher.core.Const
 import com.lichtcui.pokelauncher.core.Format
+import com.lichtcui.pokelauncher.core.HttpClients
 import com.lichtcui.pokelauncher.core.SharedUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -103,7 +104,10 @@ class GameRepository(
     fun inspectPending(): PendingDownload? {
         val state = readState() ?: return null
         val partial = fileLength(partZipFile)
-        val plan = ResumePolicy.decide(state, partial, state.url, state.totalBytes)
+        // 启动时发现的未完成分片若版本已变（清单 tag 不同）直接作废，避免界面提示可续传
+        // 但点进去其实要从头下，或被误拼到新包上。
+        val expectedTag = cachedRelease?.tag.orEmpty()
+        val plan = ResumePolicy.decide(state, partial, state.url, state.totalBytes, expectedTag)
         if (plan is ResumePlan.Restart) {
             Log.i(Const.TAG, "pending download unusable (${plan.reason})，丢弃")
             discardPartial()
@@ -260,16 +264,22 @@ class GameRepository(
         val candidates = buildDownloadUrls(info.assetUrl)
         if (candidates.isEmpty()) return DownloadOutcome.Failed("没有可用的下载地址")
 
-        val urls = runCatching { rankSources(candidates) }
-            .getOrElse {
-                Log.w(Const.TAG, "rankSources failed: ${it.message}")
-                candidates
-            }
-
-        // 续传时把上次的源提到最前：否则测速挑了另一个镜像，400MB 的进度就白费了
-        val resumeUrl = if (fresh) null else resumeUrlFor(urls, info.assetSize)
-        val ordered = if (resumeUrl == null) urls else listOf(resumeUrl) + urls.filter { it != resumeUrl }
+        // 有合法分片时先直接续传原 source：不做整套镜像测速（省掉每个源 128KB 探测与最多 4s 等待）；
+        // 原 source 失败后仍会按候选顺序兜底，下一次重新开始下载时会重新测速。
+        val resumeUrl = if (fresh) null else resumeUrlFor(candidates, info.assetSize, info.tag)
+        val urls = if (resumeUrl != null) {
+            Log.i(Const.TAG, "resume from saved source, skip rank: $resumeUrl")
+            listOf(resumeUrl) + candidates.filter { it != resumeUrl }
+        } else {
+            runCatching { rankSources(candidates) }
+                .getOrElse {
+                    Log.w(Const.TAG, "rankSources failed: ${it.message}")
+                    candidates
+                }
+        }
         if (fresh) discardPartial()
+        val ordered = if (resumeUrl == null) urls else listOf(resumeUrl) + urls.filter { it != resumeUrl }
+        if (resumeUrl != null) invalidateRankCache()
 
         var lastError: String? = null
         for ((index, url) in ordered.withIndex()) {
@@ -278,7 +288,7 @@ class GameRepository(
 
             if (index > 0) invalidateRankCache() // 上一个源失败了，排序已不可信
             val state = readState()
-            val plan = ResumePolicy.decide(state, fileLength(partZipFile), url, info.assetSize)
+            val plan = ResumePolicy.decide(state, fileLength(partZipFile), url, info.assetSize, info.tag)
             // 换源后旧分片必然对不上：丢弃，从 0 开始
             if (index > 0 && plan !is ResumePlan.AlreadyComplete) discardPartial()
 
@@ -504,18 +514,24 @@ class GameRepository(
             )
         )
         return try {
+            var lastExtractEmitAt = 0L
             withContext(Dispatchers.IO) {
                 installer.installFromZipFile(zip) { count, bytes ->
-                    // 解压进度没有百分比，只能报「多少个文件 / 多少 MB」
-                    emit(
-                        DownloadStatus(
-                            phase = DownloadPhase.EXTRACTING,
-                            received = zip.length(),
-                            total = info.assetSize,
-                            tag = info.tag,
-                            message = "正在解压：$count 个文件，${Format.bytes(bytes)}"
+                    // 解压进度没有百分比，只能报「多少个文件 / 多少 MB」；按 300ms 节流，
+                    // 避免数万条目的每 200 个文件都推一次 StateFlow 与通知
+                    val at = now()
+                    if (lastExtractEmitAt == 0L || at - lastExtractEmitAt >= EXTRACT_NOTIFY_INTERVAL_MS) {
+                        lastExtractEmitAt = at
+                        emit(
+                            DownloadStatus(
+                                phase = DownloadPhase.EXTRACTING,
+                                received = zip.length(),
+                                total = info.assetSize,
+                                tag = info.tag,
+                                message = "正在解压：$count 个文件，${Format.bytes(bytes)}"
+                            )
                         )
-                    )
+                    }
                 }
             }
             // 解压成功后立刻删掉 507MB 的 zip：设备空间本来就紧张
@@ -524,6 +540,8 @@ class GameRepository(
             DownloadOutcome.Installed
         } catch (e: Exception) {
             // 解压失败与下载失败不同：换源重下等于白下整个包，直接上抛由界面提示
+            // 失败的 zip 同样不能留：531MB 已无复用价值，留着只会挤占下次重试的空间
+            runCatching { zip.delete() }
             Log.e(Const.TAG, "extract failed: ${e.message}")
             DownloadOutcome.Failed("解压失败：${e.message ?: e.javaClass.simpleName}")
         }
@@ -573,11 +591,11 @@ class GameRepository(
         }
     }
 
-    /** 找出可用于续传的源（必须在候选列表里且分片可用） */
-    private fun resumeUrlFor(urls: List<String>, totalBytes: Long): String? {
+    /** 找出可用于续传的源（必须在候选列表里且分片可用/版本一致） */
+    private fun resumeUrlFor(urls: List<String>, totalBytes: Long, tag: String): String? {
         val state = readState() ?: return null
         if (!urls.contains(state.url)) return null
-        val plan = ResumePolicy.decide(state, fileLength(partZipFile), state.url, totalBytes)
+        val plan = ResumePolicy.decide(state, fileLength(partZipFile), state.url, totalBytes, tag)
         if (plan is ResumePlan.Restart) {
             Log.i(Const.TAG, "无法续传（${plan.reason}），丢弃分片")
             discardPartial()
@@ -604,6 +622,9 @@ class GameRepository(
 
         /** 续传状态落盘间隔 */
         const val STATE_SAVE_INTERVAL_MS = 2000L
+
+        /** 解压进度通知节流间隔（与下载进度 150ms 分开：解压文案变化慢，无需高频通知） */
+        const val EXTRACT_NOTIFY_INTERVAL_MS = 300L
 
         /**
          * Release 结果缓存（模块级）：打靶页、首页、设置页各自 new 一个仓库时，
@@ -639,11 +660,6 @@ class GameRepository(
          */
         fun rootDirOf(context: Context): File = context.getExternalFilesDir(null) ?: context.filesDir
 
-        private fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .retryOnConnectionFailure(true)
-            .build()
+        private fun defaultClient(): OkHttpClient = HttpClients.shared
     }
 }

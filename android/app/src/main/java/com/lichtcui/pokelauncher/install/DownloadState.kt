@@ -84,10 +84,14 @@ object ResumePolicy {
         state: DownloadState?,
         partialBytes: Long,
         url: String,
-        totalBytes: Long
+        totalBytes: Long,
+        expectedTag: String = ""
     ): ResumePlan {
         if (state == null) return ResumePlan.Restart("无状态文件")
         if (state.url != url) return ResumePlan.Restart("下载源已变化")
+        if (expectedTag.isNotEmpty() && state.tag != expectedTag) {
+            return ResumePlan.Restart("资源版本已变化")
+        }
         if (partialBytes <= 0) return ResumePlan.Restart("没有已下载的数据")
         val total = if (totalBytes > 0) totalBytes else state.totalBytes
         if (total > 0 && partialBytes > total) {

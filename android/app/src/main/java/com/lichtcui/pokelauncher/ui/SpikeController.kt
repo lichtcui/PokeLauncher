@@ -28,6 +28,7 @@ import com.lichtcui.pokelauncher.install.GameInstaller
 import com.lichtcui.pokelauncher.install.GameRepository
 import com.lichtcui.pokelauncher.install.PendingDownload
 import com.lichtcui.pokelauncher.install.ReleaseInfo
+import com.lichtcui.pokelauncher.install.Storage
 import com.lichtcui.pokelauncher.server.GameServer
 import com.lichtcui.pokelauncher.web.DownloadBridge
 import com.lichtcui.pokelauncher.web.WebCache
@@ -49,6 +50,10 @@ class SpikeController(private val app: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** 日志环形缓冲：原始日志只追加到这里，再批量同步给 Compose，避免每条日志复制 400 个字符串 */
+    private val logRing = ArrayDeque<String>()
+    private var logFlushScheduled = false
 
     val installer = GameInstaller(GameRepository.rootDirOf(app))
     val server = GameServer { installer.gameDir }
@@ -374,10 +379,18 @@ class SpikeController(private val app: Context) {
 
     private fun appendLog(msg: String) {
         val stamp = com.lichtcui.pokelauncher.core.Format.timeStamp()
-        logs = (logs + "$stamp $msg").takeLast(400)
+        logRing.addLast("$stamp $msg")
+        while (logRing.size > LOG_LIMIT) logRing.removeFirst()
+        if (logFlushScheduled) return
+        logFlushScheduled = true
+        mainHandler.post {
+            logFlushScheduled = false
+            logs = logRing.toList()
+        }
     }
 
     fun clearLogs() {
+        logRing.clear()
         logs = emptyList()
     }
 
@@ -442,12 +455,34 @@ class SpikeController(private val app: Context) {
 
     fun installFromUri(uri: Uri) {
         val name = uri.lastPathSegment ?: uri.toString()
+        // SAF 流式导入拿不到压缩包总大小，先查 OpenableColumns.SIZE（拿不到就放弃预检、按旧行为继续）
+        val size = queryDocumentSize(uri)
+        if (size > 0) {
+            val problem = Storage.check(installer.availableBytes(), size, installer.isReady())
+            if (problem != null) {
+                downloadError = problem
+                log("导入预检未通过：$problem")
+                return
+            }
+        }
         runInstall("导入 $name") { progress ->
             val input = app.contentResolver.openInputStream(uri)
                 ?: throw java.io.IOException("无法打开所选文件：$uri")
             input.use { installer.installFromStream(it, progress) }
         }
     }
+
+    private fun queryDocumentSize(uri: Uri): Long = runCatching {
+        app.contentResolver.query(
+            uri,
+            arrayOf(android.provider.OpenableColumns.SIZE),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else 0L
+        } ?: 0L
+    }.getOrDefault(0L)
 
     private fun runInstall(
         label: String,
@@ -744,5 +779,8 @@ class SpikeController(private val app: Context) {
     private companion object {
         /** 已为其清过 WebView 缓存的资源包版本（见 [maybeClearCacheAfterUpgrade]） */
         const val KEY_LAST_CACHED_VERSION = "lastCachedGameVersion"
+
+        /** 诊断日志保留条数（与旧实现 takeLast(400) 一致） */
+        const val LOG_LIMIT = 400
     }
 }

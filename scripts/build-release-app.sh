@@ -35,8 +35,9 @@ PWD_FILE="${PWD_FILE:-$SIGN_DIR/pwd}"
 KEYSTORE="${KEYSTORE:-$SIGN_DIR/pokerogue.p12}"
 APP_CERT="${APP_CERT:-$SIGN_DIR/pokerogue-release.cer}"
 PROFILE="${PROFILE:-$SIGN_DIR/PokeLauncherRelease.p7b}"
-# 与 build-profile.json5 的 compatibleSdkVersion 保持一致
-COMPATIBLE_VERSION="${COMPATIBLE_VERSION:-24}"
+# 与 build-profile.json5 的 compatibleSdkVersion（5.0.0(12) → API 12）保持一致；
+# hap-sign-tool 的 -compatibleVersion 是「min compatible api version for running app」
+COMPATIBLE_VERSION="${COMPATIBLE_VERSION:-12}"
 
 fail() { echo "ERROR: $*" >&2; exit 1; }
 

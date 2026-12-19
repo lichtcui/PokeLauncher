@@ -77,10 +77,10 @@ function writeTextAsync(path: string, data: string): Promise<void> {
 
 /** 已成功落盘的内容（用于去重） */
 let diskContent: string = '';
-/** 已排队/正在写的内容（写入期间再次提交时用于去重与合并） */
+/** 待写内容（写入期间再次提交时只保留最新一份，自动合并中间快照） */
 let queuedContent: string = '';
-/** 串行化写入，避免并发写同一文件互相覆盖 */
-let writeChain: Promise<void> = Promise.resolve();
+/** 串行写盘循环是否在运行 */
+let writing: boolean = false;
 
 /** 把主文件改名为 .bak（原子、不复制数据）：写主文件途中被杀也能从 .bak 恢复 */
 function rotateBackup(main: string, bak: string): void {
@@ -111,15 +111,28 @@ async function doWrite(data: string): Promise<void> {
     hilog.info(DOMAIN, TAG, 'snapshot saved: %{public}d bytes', data.length);
   } catch (err) {
     hilog.error(DOMAIN, TAG, 'writeSnapshot failed: %{public}s', JSON.stringify(err));
-    // 写失败：允许后续 flush 重试
-    if (queuedContent === data) {
+    // 写失败不更新 diskContent / 不清空 queuedContent：后续 flush 可自然重试
+  }
+}
+
+/** 单写者循环：只写 queuedContent 的最新快照，写入期间被新快照覆盖的中间版本直接跳过 */
+async function drainWrites(): Promise<void> {
+  try {
+    while (queuedContent.length > 0) {
+      const payload: string = queuedContent;
       queuedContent = '';
+      if (payload === diskContent) {
+        continue;
+      }
+      await doWrite(payload);
     }
+  } finally {
+    writing = false;
   }
 }
 
 /**
- * 提交快照（异步、去重、串行）。
+ * 提交快照（异步、去重、串行、合并中间版本）。
  * 内容与已落盘/在写内容相同则直接跳过——游戏内每 60s 会无条件触发一次 flush，
  * 没有变化时不应产生任何 IO。
  */
@@ -127,16 +140,20 @@ function writeSnapshot(data: string): void {
   if (filesDir.length === 0 || data.length <= 2) {
     return;
   }
-  if (data === diskContent || data === queuedContent) {
+  if (data === queuedContent) {
+    return;
+  }
+  if (!writing && data === diskContent) {
     return;
   }
   queuedContent = data;
-  const payload: string = data;
-  writeChain = writeChain.then(() => {
-    if (queuedContent === payload) {
-      queuedContent = '';
-    }
-    return doWrite(payload);
+  if (writing) {
+    return;
+  }
+  writing = true;
+  drainWrites().catch((err: Error) => {
+    writing = false;
+    hilog.error(DOMAIN, TAG, 'drain snapshot failed: %{public}s', JSON.stringify(err));
   });
 }
 

@@ -339,6 +339,26 @@ export class LocalHttpServer {
     });
   }
 
+  /**
+   * 读取小文件并读满 [size] 字节；提前 EOF 返回 null。
+   * 单次 fs.read 只保证「最多读 buffer 长度」，不能假定一次就返回整个文件。
+   */
+  private async readSmallBody(fd: fs.File, size: number): Promise<Uint8Array | null> {
+    const out: Uint8Array = new Uint8Array(size);
+    let total: number = 0;
+    while (total < size) {
+      const chunk: ArrayBuffer = new ArrayBuffer(size - total);
+      const n: number = await fs.read(fd.fd, chunk);
+      if (n <= 0) {
+        return null;
+      }
+      const take: number = n > size - total ? size - total : n;
+      out.set(new Uint8Array(chunk, 0, take), total);
+      total += take;
+    }
+    return out;
+  }
+
   /** 小文件：整块读入，header 与 body 拼成一次 send（少一次异步调用） */
   private sendSmallFile(conn: socket.TCPSocketConnection, fd: fs.File, size: number,
     header: string, keepAlive: boolean): Promise<void> {
@@ -355,35 +375,41 @@ export class LocalHttpServer {
           hilog.warn(DOMAIN, TAG, 'close fd failed: %{public}s', JSON.stringify(err));
         }
       };
-      const done = (): void => {
-        if (!keepAlive) {
-          conn.close();
-        }
-        resolve();
+      const failIncomplete = (msg: string): void => {
+        hilog.warn(DOMAIN, TAG, '%{public}s', msg);
+        // 尚未发送响应头：回 500 并强制断开，避免复用连接上 Content-Length 对不上
+        this.sendText(conn, 500, 'Internal Error', false).then(() => {
+          resolve();
+        });
       };
-      const body: ArrayBuffer = new ArrayBuffer(size);
-      fs.read(fd.fd, body).then((bytesRead: number) => {
+      this.readSmallBody(fd, size).then((body: Uint8Array | null) => {
         closeFd();
-        if (bytesRead <= 0) {
-          done();
+        if (body === null) {
+          failIncomplete('read small file incomplete');
           return;
         }
         const head: Uint8Array = utf8Encoder.encodeInto(header);
-        const out: ArrayBuffer = new ArrayBuffer(head.byteLength + bytesRead);
+        const out: ArrayBuffer = new ArrayBuffer(head.byteLength + body.byteLength);
         const view: Uint8Array = new Uint8Array(out);
         view.set(head, 0);
-        view.set(new Uint8Array(body).subarray(0, bytesRead), head.byteLength);
+        view.set(body, head.byteLength);
         conn.send({ data: out }).then(() => {
-          done();
+          if (!keepAlive) {
+            conn.close();
+          }
+          resolve();
         }).catch((err: Error) => {
           hilog.warn(DOMAIN, TAG, 'send small file failed: %{public}s', JSON.stringify(err));
-          done();
+          if (!keepAlive) {
+            conn.close();
+          }
+          resolve();
         });
       }).catch((err: Error) => {
         hilog.warn(DOMAIN, TAG, 'read file failed: %{public}s', JSON.stringify(err));
         closeFd();
-        this.sendText(conn, 500, 'Internal Error', keepAlive).then(() => {
-          done();
+        this.sendText(conn, 500, 'Internal Error', false).then(() => {
+          resolve();
         });
       });
     });
@@ -408,10 +434,14 @@ export class LocalHttpServer {
           hilog.warn(DOMAIN, TAG, 'close fd failed: %{public}s', JSON.stringify(err));
         }
       };
-      const finish = (): void => {
+      const finish = (keepConnection: boolean): void => {
         closeFd();
-        if (!keepAlive) {
-          conn.close();
+        if (!keepConnection) {
+          try {
+            conn.close();
+          } catch (err) {
+            hilog.warn(DOMAIN, TAG, 'close conn failed: %{public}s', JSON.stringify(err));
+          }
         }
         resolve();
       };
@@ -426,25 +456,23 @@ export class LocalHttpServer {
         const want: number = Math.min(SEND_CHUNK, size - sent);
         fs.read(fd.fd, buf, { length: want }).then((bytesRead: number) => {
           if (bytesRead <= 0) {
-            // 文件被截断等异常：按已发送量收尾，避免客户端一直等
-            finish();
+            // 文件被截断/提前 EOF：字节数不足 Content-Length，必须断开连接，
+            // 否则 keep-alive 的后续响应会按旧 Content-Length 错位解析。
+            hilog.warn(DOMAIN, TAG, 'file truncated at %{public}d/%{public}d bytes', sent, size);
+            finish(false);
             return;
           }
           sent += bytesRead;
           const payload: ArrayBuffer = bytesRead === buf.byteLength ? buf : buf.slice(0, bytesRead);
           conn.send({ data: payload }).then(() => {
             if (sent >= size) {
-              finish();
+              finish(keepAlive);
             } else {
               pump();
             }
           }).catch((err: Error) => {
             hilog.warn(DOMAIN, TAG, 'send body failed: %{public}s', JSON.stringify(err));
-            closeFd();
-            if (!keepAlive) {
-              conn.close();
-            }
-            resolve();
+            finish(false);
           });
         }).catch((err: Error) => {
           fail('read file failed', err);
