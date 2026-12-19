@@ -30,6 +30,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkGuardrails } from './guardrails.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK = process.argv.includes('--check');
@@ -2781,6 +2782,7 @@ checkManifestSchema();
 checkVersionAlignment();
 checkNativePathRules();
 checkHarmonyVectors();
+for (const msg of checkGuardrails(ROOT)) fail(msg);
 assertKotlinDocs(outputs);
 
 // 校验没过就不写文件：免得把半成品生成物写进工作区，掩盖真正的错误

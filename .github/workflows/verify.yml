@@ -1,0 +1,27 @@
+name: verify
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      # 脚本顺序：shared/ 生成物 + 项目护栏 + 鸿蒙纯函数向量 → 安卓单测 + lintDebug
+      # 鸿蒙真机 / 安卓真机判据不在此处（没有设备，不能代替真机证据）。
+      - run: node scripts/verify.mjs

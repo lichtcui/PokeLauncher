@@ -33,8 +33,12 @@
 
 ```bash
 node scripts/gen-shared.mjs          # 改完 shared/** 后重新生成两端代码
-node scripts/gen-shared.mjs --check  # 只校验（生成文件是否过期 + 两端常量/注入链是否分叉）；CI 与构建里跑
+node scripts/gen-shared.mjs --check  # 校验生成物 / 两端契约 / 项目护栏 / 鸿蒙向量；构建里跑
+node scripts/guardrails.mjs          # 只跑项目护栏（Compose lint / 文案 / pendingUpdate / WebView / 日志 / 存储 / 图标 / SDK）
+node scripts/verify.mjs              # 一键自动校验：Node 护栏 + 安卓 JVM 单测 + lintDebug（--node-only 秒级）
 ```
+
+> 倒金字塔约定见 [`../docs/guardrails.md`](../docs/guardrails.md)：新约束优先做成会变红的确定检查，别只写进口头规则。
 
 - **新增一条参数调整条目**：在 `cheats.json` 的 `cheats` 数组加一块 + 写一个 `js/cheats/<id>.js`，
   两端 UI / 状态 / 注入会自动生效，**不需要改任何平台代码**。
@@ -172,7 +176,9 @@ node scripts/gen-shared.mjs --check  # 只校验（生成文件是否过期 + �
 
 - Android：`:app:checkSharedCode`（`preBuild` 依赖）→ 过期即构建失败。
 - HarmonyOS：根 `hvigorfile.ts` 的 `checkSharedCode` 插件 → 过期即构建失败。
+- 项目护栏：两者调用的 `gen-shared.mjs --check` 也会调用 `scripts/guardrails.mjs`（Compose lint 风险 / 禁用文案 / `pendingUpdate` 归属 / 安卓 WebView 静音与 `onPause` / 日志 tag / 存储红线 / 图标库 / SDK 兼容范围），失败即在编译前红。
 - 发布：`scripts/build-release-app.sh` 里再跑一次 `--check`。
+- 自动校验与 CI：`node scripts/verify.mjs` 跑 Node 护栏 + 鸿蒙向量 + 安卓 `testDebugUnitTest` + `:app:lintDebug`，CI 见 `.github/workflows/verify.yml`；真机闭环不在此列。
 
 失败提示都是「跑 `node scripts/gen-shared.mjs`」，不是让你手改生成文件。
 
